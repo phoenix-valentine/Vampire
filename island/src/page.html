@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Living Island</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The island"></canvas>
+
+<div id="hudtop">
+  <div id="top">
+    <div id="clock">
+      <div id="date">Day 1</div>
+      <div id="time">06:00</div>
+    </div>
+    <div id="speed" role="group" aria-label="Speed of time"></div>
+  </div>
+  <div id="pops" aria-label="Populations"></div>
+</div>
+
+<div id="side">
+  <button id="zin" type="button" aria-label="Zoom in">+</button>
+  <button id="zout" type="button" aria-label="Zoom out">&minus;</button>
+  <button id="bgraph" type="button">Graph</button>
+  <button id="blab" type="button">Lab</button>
+  <button id="bhelp" type="button">Help</button>
+</div>
+
+<div id="bottom">
+  <div id="ticker" aria-live="polite"></div>
+  <div id="inspect" hidden></div>
+  <div id="needs" hidden></div>
+  <div id="hint"></div>
+  <div id="sub" hidden></div>
+  <div id="tools" role="toolbar" aria-label="Tools"></div>
+</div>
+
+<section id="graph" class="panel" hidden>
+  <header><h2>Populations</h2><button type="button" class="x" data-close="graph">Close</button></header>
+  <div id="legend"></div>
+  <canvas id="g1" width="640" height="300"></canvas>
+  <p class="cap">Animals alive, by day. Shaded bands are dry seasons.</p>
+  <canvas id="g2" width="640" height="130"></canvas>
+  <p class="cap">Share of land under green grass, percent.</p>
+  <div id="gtip" hidden></div>
+</section>
+
+<section id="lab" class="panel" hidden>
+  <header><h2>Lab</h2><button type="button" class="x" data-close="lab">Close</button></header>
+  <p class="cap">Every rule of the island has a dial. Changes apply at once.</p>
+  <div id="sliders"></div>
+  <h3>Show on the map</h3>
+  <div id="overlays" class="row"></div>
+  <h3>Island</h3>
+  <div class="row">
+    <label for="seed">Island number</label>
+    <input id="seed" type="number" min="1" max="9999" value="1" inputmode="numeric">
+    <button id="newIsland" type="button">Grow this island</button>
+  </div>
+  <div class="row"><button id="modeSwitch" type="button">Switch mode</button></div>
+</section>
+
+<section id="start" class="modal">
+  <div class="card">
+    <h1>Living Island</h1>
+    <p class="lead">A wild island with no people. Water runs downhill, grass follows the water, animals follow the grass, and the leopard follows them. It keeps living whether you watch or not.</p>
+    <div class="choices">
+      <button id="goWatch" type="button" class="big">
+        <b>Watch the island</b>
+        <span>Fly over it. Dig, dam, plant, burn or remove animals anywhere and see what the island does.</span>
+      </button>
+      <button id="goCast" type="button" class="big">
+        <b>Wash ashore</b>
+        <span>You are one more animal, with hunger and thirst, and with hands.</span>
+      </button>
+    </div>
+    <div id="helpText">
+      <h3>Things to try</h3>
+      <ul>
+        <li>Dam a stream with <b>Dam</b>, speed up time, and come back to the valley below it.</li>
+        <li><b>Dig</b> a ditch from a stream into dry ground and watch the green follow.</li>
+        <li>Remove every leopard. Then watch the goats and the bushes.</li>
+        <li>Light a fire in the dry season, then in the wet season.</li>
+        <li>Use <b>Look</b> on any animal to read its hunger, thirst and what it is doing.</li>
+      </ul>
+      <h3>Controls</h3>
+      <ul>
+        <li>Touch: drag to move the view (with Look), pinch to zoom, tap to use a tool. With other tools, drag paints and two fingers move the view.</li>
+        <li>Castaway: drag to walk, or tap a place to walk there and act.</li>
+        <li>Keyboard: arrows or WASD move, space pauses, + and &minus; zoom, wheel zooms.</li>
+      </ul>
+    </div>
+    <button id="resume" type="button" hidden>Back to the island</button>
+  </div>
+</section>
+
+<section id="dead" class="modal" hidden>
+  <div class="card">
+    <h1>You died</h1>
+    <p class="lead" id="deadText">The island goes on without you.</p>
+    <div class="choices">
+      <button id="deadWatch" type="button" class="big"><b>Keep watching this island</b><span>Your body feeds the soil.</span></button>
+      <button id="deadNew" type="button" class="big"><b>Wash ashore again</b><span>Same island, a new castaway.</span></button>
+    </div>
+  </div>
+</section>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

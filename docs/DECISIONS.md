@@ -21,3 +21,5 @@ One line per decision. Newest last.
 | 2026-11-27 | Build | esbuild joins the source into one HTML file; it is a build-time tool only | Reliable, and the same modules run in Node for the lab | Replace `tools/build.mjs` |
 | 2026-11-27 | Build | Canvas 2D drawing. The canvas-against-WebGL comparison of roadmap step 0.3 was not run | With plain shapes and at most 110 humans the canvas holds its frame time in the stand-in test; the drawing sits behind one module so it can be swapped | Write a second renderer with the same `draw` and `onEvent` |
 | 2026-11-27 | Build | If frames stay slow for 2 s the game draws fewer pixels | A phone that cannot keep up should lose sharpness, not smoothness | `watchSpeed` in `main.js` |
+| 2026-12-06 | Island | The Living Island prototype is a single web page in `island/`, not a Godot project | Playable at once on a phone; the rules sit in one screen-free file that can be ported | Port `island/src/sim.js` to Godot |
+| 2026-12-06 | Island | Leopards hold territories (about one per 700 land tiles) and breed only after a run of good hunting | Without it they emptied the island in every lab run | `thinkLeopard` in `island/src/sim.js` |

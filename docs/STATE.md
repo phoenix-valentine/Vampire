@@ -1,5 +1,10 @@
 # State
 
+**Side project added by the owner on 2026-12-06: Living Island.** A separate game prototype lives in
+`island/` with its own `island/README.md` (what is in, what was checked, how to run). It does not change
+the Vampire plan below. This session worked on branch `claude/keen-pascal-2bqeyt`, the branch the
+session was given, not `claude/zealous-wright-tbdv02`. Nothing was published outside the repository.
+
 **Paused by the owner on 2026-11-27. Do not resume until the owner asks.**
 The owner has given the verdict on v0.1.0 and asked for more. The plan below is decided; build it.
 
