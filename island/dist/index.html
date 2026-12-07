@@ -1,0 +1,5233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Living Island</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One visual world, day and night are drawn by the game itself, so the page keeps a single dark theme.
+   Layout: the island fills the screen; needs top left, clock top right, one big action button under the right thumb. */
+:root {
+  color-scheme: dark;
+  --ink: #f3ecd9;
+  --dim: #b9ad92;
+  --panel: rgba(27, 22, 17, 0.9);
+  --panel-solid: #1f1913;
+  --line: #4a3d2c;
+  --leaf: #7fc24e;
+  --sun: #ffd86b;
+  --blood: #e2574a;
+  --water: #5cb8ee;
+  --rest: #b79cf0;
+  --font: "Pixelify Sans", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; background: #14100c; color: var(--ink); font-family: var(--font); font-size: 15px; overflow: hidden; overscroll-behavior: none; }
+body { touch-action: none; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+#app { position: fixed; inset: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #1c5f96; }
+#hud { position: absolute; inset: 0; pointer-events: none; padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+#hud > * { pointer-events: auto; }
+
+#top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+#bars { display: grid; gap: 4px; width: 148px; background: var(--panel); border: 2px solid var(--line); padding: 6px 7px; }
+.bar { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 6px; font-size: 12px; line-height: 1; color: var(--dim); }
+.bar .track { height: 8px; background: #0f0c09; border: 1px solid #000; }
+.bar .fill { display: block; height: 100%; width: 50%; background: var(--leaf); }
+.bar.low { color: var(--sun); }
+.bar.low .fill { animation: blink 0.7s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+#b-hp .fill { background: var(--blood); }
+#b-food .fill { background: #f0a23c; }
+#b-water .fill { background: var(--water); }
+#b-rest .fill { background: var(--rest); }
+#clock { background: var(--panel); border: 2px solid var(--line); padding: 6px 9px; text-align: right; line-height: 1.25; font-variant-numeric: tabular-nums; }
+#clock b { display: block; font-weight: 600; font-size: 15px; }
+#clock span { display: block; font-size: 12px; color: var(--dim); }
+
+#toast { position: absolute; left: 50%; bottom: calc(306px + env(safe-area-inset-bottom)); z-index: 3; width: max-content; transform: translateX(-50%); max-width: min(86%, 420px); background: var(--panel); border: 2px solid var(--line); padding: 7px 12px; text-align: center; font-size: 14px; line-height: 1.3; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+#toast.on { opacity: 1; }
+
+#card { position: absolute; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: calc(104px + env(safe-area-inset-top)); max-width: 420px; background: var(--panel); border: 2px solid var(--line); padding: 9px 11px 10px; }
+#card[hidden] { display: none; }
+#card h2 { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+#card h2 canvas { image-rendering: pixelated; flex: none; }
+#card .doing { color: var(--sun); margin: 2px 0 7px; font-size: 14px; }
+#card .needs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+#card .needs .bar { grid-template-columns: 52px 1fr; }
+#card .facts { margin: 7px 0 0; font-size: 13px; color: var(--dim); line-height: 1.35; }
+#card .x { position: absolute; right: 2px; top: 0; width: 40px; height: 36px; background: none; border: 0; font-size: 20px; color: var(--dim); }
+#card .go { margin-top: 8px; background: #3b2f20; border: 2px solid var(--line); padding: 8px 12px; min-height: 40px; }
+
+#stick { position: absolute; width: 108px; height: 108px; margin: -54px 0 0 -54px; border: 2px solid rgba(243, 236, 217, 0.5); border-radius: 50%; background: rgba(20, 16, 12, 0.25); pointer-events: none; }
+#stick[hidden] { display: none; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(243, 236, 217, 0.75); }
+
+#right { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.chip { min-width: 78px; min-height: 44px; padding: 6px 10px; background: var(--panel); border: 2px solid var(--line); font-size: 14px; }
+.chip:active, #act:active { transform: translateY(1px); filter: brightness(1.2); }
+.chip[hidden] { display: none; }
+#act { width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a8f38, #2f5a22); border: 3px solid #17270f; box-shadow: 0 3px 0 #0c1408; font-size: 16px; font-weight: 600; line-height: 1.15; padding: 8px; text-wrap: balance; }
+#act.none { background: radial-gradient(circle at 35% 30%, #5c5347, #3a342c); border-color: #1e1a15; color: var(--dim); }
+#act.danger { background: radial-gradient(circle at 35% 30%, #b0503c, #6e2a1e); border-color: #2c0f0a; }
+#hand { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); background: var(--panel); border: 2px solid var(--line); padding: 5px 9px; font-size: 13px; color: var(--dim); pointer-events: none; }
+#hand b { color: var(--ink); font-weight: 600; }
+
+#sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(44px + env(safe-area-inset-top)); background: var(--panel-solid); border-top: 3px solid var(--line); display: flex; flex-direction: column; touch-action: pan-y; }
+#sheet[hidden] { display: none; }
+#sheet header { display: flex; align-items: center; gap: 2px; padding: 8px 8px; border-bottom: 2px solid var(--line); }
+#sheet header button { min-height: 44px; padding: 6px 9px; background: none; border: 2px solid transparent; color: var(--dim); font-size: 15px; }
+#sheet header button.on { border-color: var(--line); background: #2c2319; color: var(--ink); }
+#sheet header .x { margin-left: auto; border-color: var(--line); color: var(--ink); }
+#sheet .body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px calc(24px + env(safe-area-inset-bottom)); flex: 1; }
+#sheet h3 { margin: 14px 0 6px; font-size: 15px; font-weight: 600; color: var(--sun); }
+#sheet h3:first-child { margin-top: 0; }
+#sheet p { margin: 4px 0; line-height: 1.4; color: var(--dim); font-size: 14px; max-width: 60ch; }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.item { min-height: 62px; text-align: left; padding: 7px 9px; background: #2a2118; border: 2px solid var(--line); line-height: 1.25; }
+.item b { display: block; font-weight: 600; font-size: 14px; }
+.item span { font-size: 12px; color: var(--dim); }
+.item.held { border-color: var(--sun); }
+.item:disabled { opacity: 0.55; cursor: default; }
+.recipe { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.recipe b { font-weight: 600; }
+.recipe small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.3; }
+.recipe .need { font-size: 13px; }
+.recipe .need i { font-style: normal; color: var(--blood); }
+.recipe .need i.ok { color: var(--leaf); }
+.recipe button { min-width: 72px; min-height: 44px; background: #35582a; border: 2px solid #17270f; }
+.recipe button:disabled { background: #3a342c; border-color: #1e1a15; color: var(--dim); cursor: default; }
+.chart { width: 100%; height: auto; display: block; background: #15110d; border: 2px solid var(--line); image-rendering: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.rows { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rows td, .rows th { padding: 3px 6px 3px 0; text-align: left; font-weight: 400; border-bottom: 1px solid #2c2319; vertical-align: top; }
+.rows th { color: var(--dim); }
+#map { width: 100%; max-width: 420px; height: auto; display: block; image-rendering: pixelated; border: 2px solid var(--line); }
+
+#cover { position: absolute; inset: 0; background: rgba(15, 12, 9, 0.84); display: flex; align-items: center; justify-content: center; padding: 20px; touch-action: pan-y; overflow-y: auto; }
+#cover[hidden] { display: none; }
+#cover .box { max-width: 380px; width: 100%; }
+#cover h1 { font-size: 34px; font-weight: 600; margin: 0 0 4px; color: var(--sun); line-height: 1.05; }
+#cover .sub { color: var(--leaf); margin: 0 0 14px; font-size: 16px; }
+#cover ul { margin: 0 0 16px; padding: 0 0 0 18px; line-height: 1.45; color: var(--ink); font-size: 14.5px; }
+#cover li { margin: 5px 0; }
+#cover .go { display: block; width: 100%; min-height: 54px; margin: 8px 0; background: #35582a; border: 3px solid #17270f; font-size: 18px; font-weight: 600; }
+#cover .go.alt { background: #2a2118; border-color: var(--line); font-size: 15px; font-weight: 400; min-height: 46px; }
+#cover .load { color: var(--dim); min-height: 22px; font-size: 14px; }
+#banner { position: absolute; left: 50%; top: calc(104px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--panel); border: 2px solid var(--line); padding: 8px 14px; text-align: center; font-size: 15px; pointer-events: none; white-space: nowrap; }
+#banner[hidden] { display: none; }
+@media (min-width: 700px) { #sheet { left: auto; width: 460px; border-left: 3px solid var(--line); } }
+@media (prefers-reduced-motion: reduce) { .bar.low .fill { animation: none; } #toast { transition: none; } }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div id="top">
+      <div id="bars">
+        <div class="bar" id="b-hp"><span>Health</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-food"><span>Food</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-water"><span>Water</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-rest"><span>Rest</span><div class="track"><i class="fill"></i></div></div>
+      </div>
+      <div id="clock"><b id="c-day">Day 1</b><span id="c-hour">07:00</span><span id="c-sky">Clear</span></div>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="card" hidden></div>
+    <div id="stick" hidden><i></i></div>
+    <div id="banner" hidden></div>
+    <div id="hand">In hand: <b id="h-tool">nothing</b></div>
+    <div id="right">
+      <button class="chip" id="btn-journal" type="button">Journal</button>
+      <button class="chip" id="btn-bag" type="button">Bag</button>
+      <button class="chip" id="btn-sleep" type="button">Sleep</button>
+      <button id="act" type="button" class="none">Nothing here</button>
+    </div>
+  </div>
+  <div id="sheet" hidden>
+    <header>
+      <button type="button" data-tab="bag">Bag</button>
+      <button type="button" data-tab="make">Make</button>
+      <button type="button" data-tab="journal">Journal</button>
+      <button type="button" data-tab="map">Map</button>
+      <button type="button" class="x" id="sheet-x">Close</button>
+    </header>
+    <div class="body" id="sheet-body"></div>
+  </div>
+  <div id="cover">
+    <div class="box">
+      <h1>Living Island</h1>
+      <p class="sub">A wild island that runs without you.</p>
+      <ul>
+        <li>Every animal moves only for a reason: food, water, sleep, a mate, its young, or fear.</li>
+        <li>Nothing appears from nowhere. Animals are born, plants grow from seeds in dung.</li>
+        <li>What you take, cut, kill or burn changes who eats and who starves. Tap any animal or plant to see its needs. The journal keeps the counts.</li>
+        <li>Touch: drag anywhere to walk, the round button acts on what is in front of you. Keys: WASD or arrows, Space to act, B bag, J journal, Z sleep.</li>
+      </ul>
+      <p class="load" id="load"></p>
+      <button class="go" id="start" type="button">Wake on the beach</button>
+      <button class="go alt" id="start-other" type="button">Try a different island</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // island/src/core/config.js
+  var W = 160;
+  var H = 160;
+  var N = W * H;
+  var DAY = 600;
+  var DT = 0.1;
+  var TICKS_PER_DAY = DAY / DT;
+  var CH = 8;
+  var CW = W / CH;
+  var CHN = CW * CW;
+  var START_HOUR = 7;
+  var T_SEA = 0;
+  var T_SAND = 1;
+  var T_SOIL = 2;
+  var T_ROCK = 3;
+  var K_TREE = 1;
+  var K_BUSH = 2;
+  var K_BOULDER = 3;
+  var K_STONE = 4;
+  var WATER = {
+    step: 2,
+    // seconds between water updates
+    rainGain: 2.4,
+    // moisture per day of full rain
+    evap: 0.55,
+    // share of moisture lost per day in full sun
+    field: 0.3,
+    // moisture above this drains away downhill
+    drain: 0.7,
+    streamOn: 12,
+    // flow needed to show a stream
+    streamOff: 8,
+    river: 60,
+    lakeFill: 1.5,
+    lakeEvap: 0.22,
+    bank: [1, 0.85, 0.65, 0.48]
+    // moisture the ground keeps this many tiles from water
+  };
+  var WEATHER = {
+    dryMean: 0.62,
+    // mean days between showers
+    dryMax: 2,
+    // the longest the sky stays dry, in days
+    rainMean: 0.16,
+    // mean length of a shower in days
+    seasonDays: 14,
+    // one wet season plus one dry season
+    seasonSwing: 0.35
+  };
+  var GRASS = {
+    step: 5,
+    // seconds between visits to a tile
+    rate: 1.2,
+    // logistic growth per day at full moisture
+    dryAt: 0.13,
+    // below this moisture grass dies back
+    wilt: 0.3,
+    floor: 0.04,
+    // roots that grazing cannot remove
+    creep: 6e-3,
+    // chance per visit that a bare tile is seeded by a green neighbour
+    shade: 0.6,
+    // cap under a tree
+    sandCap: 0.18
+  };
+  var PLANT = {
+    step: 6,
+    tree: {
+      mature: 3,
+      life: 110,
+      lifeSwing: 25,
+      maxFruit: 4,
+      fruitRate: 0.7,
+      needs: 0.2,
+      sproutAt: 0.36,
+      drought: 2.5,
+      drink: 0.12,
+      germ: 0.12,
+      fall: 0.3,
+      rot: 0.6,
+      maxFallen: 4,
+      wood: 4
+    },
+    bush: {
+      mature: 1.6,
+      life: 60,
+      lifeSwing: 12,
+      maxFruit: 3,
+      fruitRate: 0.8,
+      needs: 0.15,
+      sproutAt: 0.27,
+      drought: 2.5,
+      drink: 0.06,
+      germ: 0.12,
+      fall: 0,
+      rot: 0,
+      maxFallen: 0,
+      wood: 0
+    }
+  };
+  var FIRE = {
+    step: 0.5,
+    spread: 0.45,
+    // chance scale per step into one neighbour
+    grassBurn: 3,
+    // seconds a grass tile burns
+    plantBurn: 8,
+    ashDays: 3,
+    // how long ash keeps a tile bare
+    rainOut: 0.25,
+    damage: 28
+    // health per second to anything standing in it
+  };
+  var SPECIES = {
+    capybara: {
+      name: "Capybara",
+      role: "Grazer",
+      diet: "grass",
+      fruit: false,
+      group: [4, 7],
+      maxGroup: 9,
+      spread: 4.5,
+      homeNearWater: true,
+      swims: true,
+      walk: 1.5,
+      run: 4.9,
+      sense: 6.5,
+      fearPlayer: 4.5,
+      active: [[5.5, 19.5]],
+      hungerPerDay: 1.7,
+      eatAt: 0.18,
+      thirstPerDay: 3,
+      drinkAt: 0.45,
+      awakeDrain: 1.2,
+      sleepGain: 3.2,
+      graze: 0.13,
+      grassFood: 0.075,
+      breedPlenty: 0.5,
+      fruitFood: 0,
+      berryFood: 0,
+      gest: 1.7,
+      litter: [1, 1],
+      mature: 3.5,
+      wean: 0.9,
+      restAfterBirth: 2.2,
+      breedCond: 0.62,
+      life: 30,
+      digest: 0.15,
+      hp: 40,
+      meat: 5,
+      starveDays: 0.8,
+      condRate: 1.6,
+      fears: ["leopard", "crocodile"],
+      founders: 10
+    },
+    deer: {
+      name: "Forest deer",
+      role: "Browser",
+      diet: "grass",
+      fruit: true,
+      group: [2, 4],
+      maxGroup: 6,
+      spread: 5,
+      homeNearWater: false,
+      walk: 1.9,
+      run: 6.3,
+      sense: 8,
+      fearPlayer: 6,
+      active: [[4.5, 9.5], [16, 21.5]],
+      hungerPerDay: 1.35,
+      eatAt: 0.3,
+      thirstPerDay: 1.7,
+      drinkAt: 0.55,
+      awakeDrain: 1.5,
+      sleepGain: 2.4,
+      graze: 0.1,
+      grassFood: 0.075,
+      fruitFood: 0.1,
+      berryFood: 0,
+      breedPlenty: 0.5,
+      gest: 2.1,
+      litter: [1, 1],
+      mature: 3.8,
+      wean: 1,
+      restAfterBirth: 3.5,
+      breedCond: 0.62,
+      life: 34,
+      digest: 0.2,
+      hp: 36,
+      meat: 6,
+      starveDays: 0.8,
+      condRate: 1.5,
+      fears: ["leopard", "crocodile"],
+      founders: 14
+    },
+    monkey: {
+      name: "Monkey",
+      role: "Fruit eater",
+      diet: "fruit",
+      fruit: true,
+      climbs: true,
+      group: [5, 8],
+      maxGroup: 11,
+      spread: 5,
+      homeNearWater: false,
+      walk: 2.2,
+      run: 5.4,
+      sense: 9,
+      fearPlayer: 3.5,
+      active: [[6, 18.5]],
+      hungerPerDay: 1.3,
+      eatAt: 0.35,
+      thirstPerDay: 1.15,
+      drinkAt: 0.6,
+      awakeDrain: 1.5,
+      sleepGain: 2.6,
+      graze: 0,
+      grassFood: 0,
+      fruitFood: 0.17,
+      berryFood: 0.07,
+      fruitWater: 0.1,
+      breedPlenty: 0.3,
+      gest: 2.4,
+      litter: [1, 1],
+      mature: 4.2,
+      wean: 1.3,
+      restAfterBirth: 2.6,
+      breedCond: 0.68,
+      life: 36,
+      digest: 0.25,
+      hp: 22,
+      meat: 3,
+      starveDays: 0.9,
+      condRate: 1.4,
+      fears: ["leopard"],
+      founders: 5
+    },
+    hornbill: {
+      name: "Hornbill",
+      role: "Fruit eater",
+      diet: "fruit",
+      fruit: true,
+      flies: true,
+      climbs: true,
+      nests: true,
+      group: [2, 3],
+      maxGroup: 5,
+      spread: 6,
+      homeNearWater: false,
+      walk: 4.6,
+      run: 6.5,
+      sense: 12,
+      fearPlayer: 3,
+      active: [[6.5, 18]],
+      hungerPerDay: 1.2,
+      eatAt: 0.4,
+      thirstPerDay: 0.9,
+      drinkAt: 0.7,
+      awakeDrain: 1.5,
+      sleepGain: 2.6,
+      graze: 0,
+      grassFood: 0,
+      fruitFood: 0.17,
+      berryFood: 0.05,
+      fruitWater: 0.12,
+      breedPlenty: 0.3,
+      gest: 2.2,
+      litter: [1, 1],
+      mature: 3.6,
+      wean: 1,
+      restAfterBirth: 3,
+      breedCond: 0.7,
+      life: 30,
+      digest: 0.1,
+      hp: 12,
+      meat: 1,
+      starveDays: 0.7,
+      condRate: 1.4,
+      fears: [],
+      founders: 8
+    },
+    leopard: {
+      name: "Leopard",
+      role: "Hunter",
+      diet: "meat",
+      solitary: true,
+      group: [1, 1],
+      maxGroup: 1,
+      spread: 16,
+      homeNearWater: false,
+      territory: 30,
+      walk: 1.8,
+      stalk: 1.15,
+      run: 6.9,
+      sense: 10,
+      charge: 3.3,
+      stamina: 3.8,
+      fearPlayer: 0,
+      active: [[18, 24], [0, 7.5]],
+      hungerPerDay: 0.32,
+      eatAt: 0.55,
+      thirstPerDay: 1.5,
+      drinkAt: 0.6,
+      awakeDrain: 1.6,
+      sleepGain: 2.4,
+      meatFood: 0.17,
+      eatRate: 0.4,
+      breedPlenty: 0.6,
+      gest: 3.5,
+      litter: [1, 1],
+      mature: 5,
+      wean: 1.6,
+      restAfterBirth: 10,
+      breedCond: 0.66,
+      life: 60,
+      digest: 0.6,
+      hp: 90,
+      meat: 6,
+      starveDays: 3,
+      condRate: 0.9,
+      prey: ["deer", "capybara", "monkey"],
+      fears: [],
+      founders: 4,
+      bite: 16
+    },
+    crocodile: {
+      name: "Crocodile",
+      role: "Ambusher",
+      diet: "meat",
+      solitary: true,
+      aquatic: true,
+      group: [1, 1],
+      maxGroup: 1,
+      spread: 8,
+      homeNearWater: true,
+      walk: 1,
+      swim: 2.4,
+      run: 8.5,
+      sense: 2.8,
+      fearPlayer: 0,
+      active: [[0, 9], [16.5, 24]],
+      hungerPerDay: 0.1,
+      eatAt: 0.6,
+      thirstPerDay: 0,
+      drinkAt: 2,
+      awakeDrain: 0.9,
+      sleepGain: 2.5,
+      meatFood: 0.16,
+      eatRate: 0.4,
+      lungeHit: 0.6,
+      gest: 4,
+      litter: [1, 1],
+      mature: 6,
+      wean: 0.3,
+      restAfterBirth: 6,
+      breedCond: 0.6,
+      life: 90,
+      digest: 1.4,
+      hp: 110,
+      meat: 7,
+      starveDays: 5,
+      condRate: 0.6,
+      prey: ["capybara", "deer"],
+      fears: [],
+      founders: 2,
+      bite: 22
+    }
+  };
+  var SPECIES_KEYS = Object.keys(SPECIES);
+  var PLAYER = {
+    speed: 4.2,
+    hp: 100,
+    reach: 1.5,
+    hungerPerDay: 0.85,
+    thirstPerDay: 1.4,
+    awakeDrain: 0.8,
+    sleepGain: 2.6,
+    starveDays: 1.2,
+    food: { fruit: [0.14, 0.06], berry: [0.06, 0.03], meat: [0.18, 0], cooked: [0.36, 0] },
+    // hunger, thirst
+    sleepSpeed: 40
+    // how fast the world runs while the player sleeps
+  };
+  var RECIPES = {
+    axe: { name: "Stone axe", needs: { stick: 1, stone: 1, fiber: 1 }, makes: "tool", text: "Chop trees, break boulders" },
+    spear: { name: "Spear", needs: { stick: 2, stone: 1, fiber: 1 }, makes: "tool", text: "Hunt and defend. Tap an animal to throw" },
+    torch: { name: "Torch", needs: { stick: 1, fiber: 2 }, makes: "tool", text: "Light at night, scares hunters, sets fire" },
+    campfire: { name: "Campfire", needs: { stick: 3, stone: 2 }, makes: "place", text: "Cook meat, light, keeps animals away" },
+    shelter: { name: "Shelter", needs: { wood: 4, fiber: 4, stick: 2 }, makes: "place", text: "Sleep safely, return here after death" },
+    fence: { name: "Fence", needs: { wood: 1, stick: 1 }, makes: "place", text: "Blocks animals and you" }
+  };
+
+  // island/src/core/rng.js
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    const r = () => {
+      s = s + 1831565813 >>> 0;
+      let t = s;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+    r.range = (a, b) => a + (b - a) * r();
+    r.int = (n) => Math.floor(r() * n);
+    r.between = (a, b) => a + Math.floor(r() * (b - a + 1));
+    r.chance = (p) => r() < p;
+    r.exp = (mean) => -Math.log(1 - r() * 0.999999) * mean;
+    r.state = () => s;
+    r.setState = (v) => {
+      s = v >>> 0;
+    };
+    return r;
+  }
+  function hash2(ix, iy, seed) {
+    let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041) | 0;
+    h = Math.imul(h ^ h >>> 13, 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  // island/src/core/world.js
+  var clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  var smooth = (a, b, v) => {
+    const t = clamp((v - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  var tileOf = (x, y) => (y | 0) * W + (x | 0);
+  var inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  var NB8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  function vnoise(x, y, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+    const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, seed) {
+    let sum = 0, amp = 0.5, tot = 0;
+    for (let o = 0; o < 4; o++) {
+      sum += vnoise(x, y, seed + o * 17) * amp;
+      tot += amp;
+      x *= 2;
+      y *= 2;
+      amp *= 0.5;
+    }
+    return sum / tot;
+  }
+  var Heap = class {
+    constructor(key) {
+      this.a = [];
+      this.key = key;
+    }
+    push(v) {
+      const a = this.a, key = this.key;
+      let i = a.length;
+      a.push(v);
+      while (i > 0) {
+        const p = i - 1 >> 1;
+        if (key[a[p]] <= key[v]) break;
+        a[i] = a[p];
+        i = p;
+      }
+      a[i] = v;
+    }
+    pop() {
+      const a = this.a, key = this.key, top = a[0], last2 = a.pop();
+      if (a.length) {
+        let i = 0;
+        const n = a.length;
+        for (; ; ) {
+          let c = 2 * i + 1;
+          if (c >= n) break;
+          if (c + 1 < n && key[a[c + 1]] < key[a[c]]) c++;
+          if (key[a[c]] >= key[last2]) break;
+          a[i] = a[c];
+          i = c;
+        }
+        a[i] = last2;
+      }
+      return top;
+    }
+    get size() {
+      return this.a.length;
+    }
+  };
+  function makeWorld(seed, rng) {
+    const w = {
+      seed,
+      height: new Float32Array(N),
+      terrain: new Uint8Array(N),
+      wat: new Uint8Array(N),
+      moist: new Float32Array(N),
+      grass: new Float32Array(N),
+      cap: new Float32Array(N),
+      flowTo: new Int32Array(N).fill(-1),
+      order: null,
+      Q: new Float32Array(N),
+      Qs: new Float32Array(N),
+      lakeId: new Int16Array(N).fill(-1),
+      lakeDepth: new Float32Array(N),
+      lakes: [],
+      thingAt: new Int32Array(N).fill(-1),
+      things: [],
+      freeThings: [],
+      thingCount: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      fire: new Float32Array(N),
+      burnt: new Float32Array(N),
+      burning: [],
+      wall: new Uint8Array(N),
+      heat: new Uint8Array(N),
+      // heat: tiles near a lit campfire
+      wdist: new Uint16Array(N).fill(65535),
+      wnext: new Int32Array(N).fill(-1),
+      waterDirty: true,
+      chunkGrass: new Float32Array(CHN),
+      chunkFruit: new Float32Array(CHN),
+      chunkThings: [],
+      grassCursor: 0,
+      plantCursor: 0,
+      landTiles: 0,
+      waterTiles: 0,
+      burnedTotal: 0
+    };
+    for (let c = 0; c < CHN; c++) w.chunkThings.push([]);
+    const { height, terrain } = w;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const e = fbm(x / 36, y / 36, seed);
+      const dx = (x - W / 2) / (W * 0.5), dy = (y - H / 2) / (H * 0.5);
+      const d = Math.sqrt(dx * dx + dy * dy) + (vnoise(x / 26 + 50, y / 26 + 50, seed + 7) - 0.5) * 0.36;
+      let h = (0.18 + 0.82 * e) * (1 - smooth(0.5, 0.98, d)) - 0.1;
+      if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) h = -0.1;
+      height[y * W + x] = h;
+    }
+    const bowls = [];
+    for (let tries = 0; tries < 4e3 && bowls.length < 5; tries++) {
+      const x = rng.between(22, W - 23), y = rng.between(22, H - 23), h = height[y * W + x];
+      if (h < 0.1 || h > 0.42) continue;
+      if (bowls.some((b) => Math.hypot(b.x - x, b.y - y) < 34)) continue;
+      bowls.push({ x, y, s: rng.range(2.4, 3.8), amp: h * 0.8 });
+    }
+    for (const b of bowls) {
+      const r = Math.ceil(b.s * 3);
+      for (let y = b.y - r; y <= b.y + r; y++) for (let x = b.x - r; x <= b.x + r; x++) {
+        if (!inMap(x, y)) continue;
+        const i = y * W + x;
+        if (height[i] <= 0) continue;
+        const dd = (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y);
+        height[i] = Math.max(0.012, height[i] - b.amp * Math.exp(-dd / (2 * b.s * b.s)));
+      }
+    }
+    const filled = new Float32Array(N), seen = new Uint8Array(N), popAt = new Int32Array(N);
+    const heap = new Heap(filled);
+    for (let i = 0; i < N; i++) if (height[i] <= 0) {
+      filled[i] = height[i];
+      seen[i] = 1;
+    }
+    for (let i = 0; i < N; i++) {
+      if (height[i] > 0) continue;
+      const x = i % W, y = i / W | 0;
+      let coast = false;
+      for (const [ax, ay] of NB8) {
+        const nx = x + ax, ny = y + ay;
+        if (inMap(nx, ny) && height[ny * W + nx] > 0) coast = true;
+      }
+      if (coast) heap.push(i);
+    }
+    const popped = [];
+    while (heap.size) {
+      const c = heap.pop();
+      const cx = c % W, cy = c / W | 0;
+      if (height[c] > 0) {
+        popAt[c] = popped.length;
+        popped.push(c);
+      }
+      for (const [ax, ay] of NB8) {
+        const nx = cx + ax, ny = cy + ay;
+        if (!inMap(nx, ny)) continue;
+        const n = ny * W + nx;
+        if (seen[n]) continue;
+        seen[n] = 1;
+        filled[n] = Math.max(height[n], filled[c] + 4e-4);
+        w.flowTo[n] = c;
+        heap.push(n);
+      }
+    }
+    const lakeSeen = new Uint8Array(N);
+    for (const start2 of popped) {
+      if (lakeSeen[start2] || filled[start2] - height[start2] < 6e-3) continue;
+      const tiles = [], stack = [start2];
+      lakeSeen[start2] = 1;
+      while (stack.length) {
+        const c = stack.pop();
+        tiles.push(c);
+        const cx = c % W, cy = c / W | 0;
+        for (let k = 0; k < 4; k++) {
+          const nx = cx + NB8[k][0], ny = cy + NB8[k][1];
+          const n = ny * W + nx;
+          if (!inMap(nx, ny) || lakeSeen[n] || height[n] <= 0 || filled[n] - height[n] < 6e-3) continue;
+          lakeSeen[n] = 1;
+          stack.push(n);
+        }
+      }
+      if (tiles.length < 10) {
+        for (const t of tiles) height[t] = filled[t];
+        continue;
+      }
+      if (tiles.length > 130) {
+        tiles.sort((a, b) => filled[b] - height[b] - (filled[a] - height[a]));
+        for (const t of tiles.splice(130)) height[t] = filled[t];
+      }
+      let maxD = 0, outlet = tiles[0];
+      for (const t of tiles) {
+        maxD = Math.max(maxD, filled[t] - height[t]);
+        if (popAt[t] < popAt[outlet]) outlet = t;
+      }
+      const id = w.lakes.length;
+      for (const t of tiles) {
+        w.lakeId[t] = id;
+        w.lakeDepth[t] = (filled[t] - height[t]) / maxD;
+      }
+      let sx = 0, sy = 0;
+      for (const t of tiles) {
+        sx += t % W;
+        sy += t / W | 0;
+      }
+      w.lakes.push({ id, tiles, outlet, level: 0.85, x: sx / tiles.length + 0.5, y: sy / tiles.length + 0.5, wet: tiles.length, drinks: [] });
+    }
+    w.order = Int32Array.from(popped.reverse());
+    w.landTiles = popped.length;
+    for (let i = 0; i < N; i++) {
+      const h = height[i];
+      terrain[i] = h <= 0 ? T_SEA : h < 0.03 ? T_SAND : h > 0.62 ? T_ROCK : T_SOIL;
+      if (w.lakeId[i] >= 0) terrain[i] = T_SOIL;
+      w.cap[i] = terrain[i] === T_SOIL ? 1 : terrain[i] === T_SAND ? GRASS.sandCap : 0;
+      w.moist[i] = terrain[i] === T_SEA ? 1 : 0.5;
+    }
+    for (let s = 0; s < 260; s++) {
+      stepWater(w, s % 60 < 14 ? 0.8 : 0, 0.5, WATER.step / DAY);
+      if (s % 20 === 0) refreshWaterPaths(w);
+    }
+    refreshWaterPaths(w);
+    for (let i = 0; i < N; i++) {
+      if (w.cap[i] <= 0 || w.wat[i] === 2) continue;
+      w.grass[i] = w.cap[i] * clamp(0.2 + 0.75 * w.moist[i] + (hash2(i % W, i / W | 0, seed + 3) - 0.5) * 0.3, 0.05, 0.95);
+    }
+    for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
+      const i = y * W + x;
+      if (terrain[i] === T_SEA || w.wat[i]) continue;
+      const h = height[i], r = rng();
+      if (terrain[i] === T_SOIL) {
+        const forest = smooth(0.42, 0.68, vnoise(x / 13, y / 13, seed + 31));
+        const wet = clamp((w.moist[i] - 0.2) / 0.4, 0.2, 1.3);
+        if (r < (0.012 + 0.11 * forest) * wet && !treeNear(w, x, y, 1)) {
+          const t = addThing(w, K_TREE, i, rng);
+          t.age = rng.range(0, t.life * 0.8);
+          t.grown = Math.min(PLANT.tree.mature, t.age);
+          t.fruit = t.grown >= PLANT.tree.mature ? rng.int(3) : 0;
+        } else if (r > 0.965 - 0.02 * (1 - forest)) {
+          const t = addThing(w, K_BUSH, i, rng);
+          t.age = rng.range(0, t.life * 0.8);
+          t.grown = Math.min(PLANT.bush.mature, t.age);
+          t.fruit = t.grown >= PLANT.bush.mature ? rng.int(3) : 0;
+        } else if (r > 0.5 && r < 0.503 + (h > 0.45 ? 0.03 : 0)) addThing(w, K_BOULDER, i, rng);
+        else if (r > 0.6 && r < 0.604) addThing(w, K_STONE, i, rng);
+      } else if (terrain[i] === T_SAND) {
+        if (r < 0.03) addThing(w, K_STONE, i, rng);
+      } else if (terrain[i] === T_ROCK) {
+        if (r < 0.1) addThing(w, K_BOULDER, i, rng);
+        else if (r < 0.14) addThing(w, K_STONE, i, rng);
+      }
+    }
+    refreshChunks(w);
+    return w;
+  }
+  function treeNear(w, x, y, r) {
+    for (let ay = -r; ay <= r; ay++) for (let ax = -r; ax <= r; ax++) {
+      const nx = x + ax, ny = y + ay;
+      if (!inMap(nx, ny)) continue;
+      const id = w.thingAt[ny * W + nx];
+      if (id >= 0 && w.things[id].kind === K_TREE) return true;
+    }
+    return false;
+  }
+  function addThing(w, kind, i, rng) {
+    const id = w.freeThings.length ? w.freeThings.pop() : w.things.length;
+    const P = kind === K_TREE ? PLANT.tree : kind === K_BUSH ? PLANT.bush : null;
+    const t = {
+      id,
+      kind,
+      i,
+      x: i % W + 0.5,
+      y: (i / W | 0) + 0.5,
+      alive: true,
+      age: 0,
+      grown: 0,
+      fruit: 0,
+      fallen: 0,
+      prog: 0,
+      stress: 0,
+      wet: w.moist[i],
+      sticks: kind === K_BUSH ? 2 : 0,
+      life: P ? P.life + rng.range(-P.lifeSwing, P.lifeSwing) : 0,
+      hits: kind === K_TREE ? 4 : kind === K_BOULDER ? 6 : kind === K_BUSH ? 2 : 1,
+      planted: false
+    };
+    w.things[id] = t;
+    w.thingAt[i] = id;
+    w.thingCount[kind]++;
+    w.chunkThings[chunkOf(i)].push(id);
+    return t;
+  }
+  function removeThing(w, t) {
+    if (!t.alive) return;
+    t.alive = false;
+    w.thingAt[t.i] = -1;
+    w.thingCount[t.kind]--;
+    const list = w.chunkThings[chunkOf(t.i)];
+    const k = list.indexOf(t.id);
+    if (k >= 0) {
+      list[k] = list[list.length - 1];
+      list.pop();
+    }
+    w.freeThings.push(t.id);
+  }
+  var chunkOf = (i) => ((i / W | 0) / CH | 0) * CW + (i % W / CH | 0);
+  var isMature = (t) => t.grown >= (t.kind === K_TREE ? PLANT.tree.mature : PLANT.bush.mature);
+  function walkable(w, i) {
+    return w.terrain[i] !== T_SEA && w.wat[i] !== 2 && !w.wall[i];
+  }
+  function walkableXY(w, x, y) {
+    return inMap(x, y) && walkable(w, (y | 0) * W + (x | 0));
+  }
+  function stepWater(w, rain, sun, dtd) {
+    const { order, moist, Q, Qs, flowTo, wat, lakeId } = w;
+    Q.fill(0);
+    const evap = WATER.evap * (0.35 + 0.65 * sun) * dtd, gain = rain * WATER.rainGain * dtd;
+    let changed = false, wet = 0;
+    for (let k = 0; k < order.length; k++) {
+      const i = order[k];
+      let m = moist[i] + gain;
+      m -= m * evap;
+      const over = m - WATER.field;
+      if (over > 0) {
+        const r = over * WATER.drain;
+        m -= r * dtd;
+        Q[i] += r;
+      }
+      if (m > 1) {
+        Q[i] += (m - 1) * 4;
+        m = 1;
+      }
+      moist[i] = m;
+      const q = Q[i], d = flowTo[i];
+      if (d >= 0) Q[d] += q;
+      const qs = Qs[i] += (q - Qs[i]) * 0.12;
+      if (lakeId[i] < 0) {
+        const was = wat[i], now = (was ? qs > WATER.streamOff : qs > WATER.streamOn) ? 1 : 0;
+        if (now !== was) {
+          wat[i] = now;
+          changed = true;
+        }
+        wet += now;
+      }
+    }
+    for (const L of w.lakes) {
+      const gainL = Qs[L.outlet] / (L.tiles.length * WATER.lakeFill) - WATER.lakeEvap * (0.4 + 0.6 * sun);
+      L.level = clamp(L.level + gainL * dtd, 0, 1);
+      const cut = (1 - L.level) * 0.94;
+      let n = 0;
+      for (const t of L.tiles) {
+        const now = w.lakeDepth[t] >= cut ? 2 : 0;
+        if (now !== wat[t]) {
+          wat[t] = now;
+          changed = true;
+          if (now) w.grass[t] = 0;
+        }
+        if (now) {
+          n++;
+          moist[t] = 1;
+        }
+      }
+      L.wet = n;
+      wet += n;
+    }
+    w.waterTiles = wet;
+    if (changed) w.waterDirty = true;
+    const bank = WATER.bank, wdist = w.wdist;
+    for (let k = 0; k < order.length; k++) {
+      const i = order[k], d = wdist[i];
+      if (d < 4 && moist[i] < bank[d]) moist[i] += (bank[d] - moist[i]) * 0.25;
+    }
+  }
+  function refreshWaterPaths(w) {
+    const { wdist, wnext, wat } = w;
+    wdist.fill(65535);
+    wnext.fill(-1);
+    const queue = [];
+    for (let k = 0; k < w.order.length; k++) {
+      const i = w.order[k];
+      if (!walkable(w, i)) continue;
+      let src = wat[i] === 1;
+      if (!src) {
+        const x = i % W, y = i / W | 0;
+        for (let n = 0; n < 4; n++) {
+          const nx = x + NB8[n][0], ny = y + NB8[n][1];
+          if (inMap(nx, ny) && wat[ny * W + nx] === 2) {
+            src = true;
+            break;
+          }
+        }
+      }
+      if (src) {
+        wdist[i] = 0;
+        wnext[i] = i;
+        queue.push(i);
+      }
+    }
+    for (let q = 0; q < queue.length; q++) {
+      const c = queue[q], cx = c % W, cy = c / W | 0, d = wdist[c] + 1;
+      for (let n = 0; n < 8; n++) {
+        const nx = cx + NB8[n][0], ny = cy + NB8[n][1];
+        if (!inMap(nx, ny)) continue;
+        const j = ny * W + nx;
+        if (wdist[j] <= d || !walkable(w, j)) continue;
+        if (n >= 4 && (!walkable(w, cy * W + nx) || !walkable(w, ny * W + cx))) continue;
+        wdist[j] = d;
+        wnext[j] = c;
+        queue.push(j);
+      }
+    }
+    w.waterDirty = false;
+  }
+  function refreshChunks(w) {
+    const { chunkGrass, chunkFruit, grass } = w;
+    chunkGrass.fill(0);
+    chunkFruit.fill(0);
+    for (let k = 0; k < w.order.length; k++) {
+      const i = w.order[k];
+      if (grass[i] > 0.15 && !w.wall[i]) chunkGrass[chunkOf(i)] += grass[i];
+    }
+    let fruit = 0, grassSum = 0;
+    for (let c = 0; c < CHN; c++) {
+      grassSum += chunkGrass[c];
+      let f = 0;
+      for (const id of w.chunkThings[c]) {
+        const t = w.things[id];
+        f += (t.fruit + t.fallen) * (t.kind === K_BUSH ? 0.45 : 1);
+        if (t.kind === K_TREE || t.kind === K_BUSH) fruit += t.fruit + t.fallen;
+      }
+      chunkFruit[c] = f;
+    }
+    w.fruitTotal = fruit;
+    w.grassTotal = grassSum;
+  }
+  function stepGrass(w, rng, count) {
+    const { grass, moist, cap, burnt, wat, terrain, thingAt, things } = w;
+    const dtd = GRASS.step / DAY;
+    let i = w.grassCursor;
+    for (let k = 0; k < count; k++, i = i + 1 === N ? 0 : i + 1) {
+      const c0 = cap[i];
+      if (c0 <= 0 || wat[i] === 2) continue;
+      if (burnt[i] > 0) {
+        burnt[i] = Math.max(0, burnt[i] - dtd / FIRE.ashDays);
+        if (burnt[i] > 0.55) continue;
+      }
+      let g = grass[i];
+      const id = thingAt[i];
+      const c = id >= 0 && things[id].kind === K_TREE && things[id].grown >= PLANT.tree.mature ? c0 * GRASS.shade : c0;
+      const m = moist[i];
+      if (g > 0) {
+        if (m < GRASS.dryAt) g = Math.max(Math.min(g, GRASS.floor), g - GRASS.wilt * dtd);
+        else g += GRASS.rate * g * (1 - g / c) * clamp((m - 0.08) / 0.25, 0.2, 1) * dtd;
+        grass[i] = g;
+      } else if (terrain[i] !== T_ROCK && m > GRASS.dryAt && rng() < GRASS.creep) {
+        const x = i % W, y = i / W | 0;
+        for (let n = 0; n < 4; n++) {
+          const j = (y + NB8[n][1]) * W + x + NB8[n][0];
+          if (grass[j] > 0.4) {
+            grass[i] = 0.05;
+            break;
+          }
+        }
+      }
+    }
+    w.grassCursor = i;
+  }
+  function ignite(w, i, force) {
+    if (w.fire[i] > 0 || w.terrain[i] === T_SEA || w.wat[i]) return false;
+    const id = w.thingAt[i], t = id >= 0 ? w.things[id] : null;
+    const plant = t && (t.kind === K_TREE || t.kind === K_BUSH);
+    if (!force && w.grass[i] + (plant ? 0.5 : 0) < 0.12) return false;
+    w.fire[i] = plant ? FIRE.plantBurn : FIRE.grassBurn * (0.5 + w.grass[i]);
+    w.burning.push(i);
+    return true;
+  }
+  function stepFire(w, rng, rain, onPlantBurned) {
+    const { fire, burnt, grass, moist, burning } = w;
+    const n0 = burning.length;
+    for (let k = n0 - 1; k >= 0; k--) {
+      const i = burning[k];
+      fire[i] -= FIRE.step;
+      const out = rain > 0.3 && rng() < rain * FIRE.rainOut;
+      if (fire[i] <= 0 || out) {
+        fire[i] = 0;
+        burning[k] = burning[burning.length - 1];
+        burning.pop();
+        if (out) {
+          grass[i] *= 0.4;
+          continue;
+        }
+        burnt[i] = 1;
+        grass[i] = GRASS.floor;
+        w.burnedTotal++;
+        const id = w.thingAt[i];
+        if (id >= 0) {
+          const t = w.things[id];
+          if (t.kind === K_TREE || t.kind === K_BUSH) {
+            onPlantBurned(t);
+            removeThing(w, t);
+          }
+        }
+        continue;
+      }
+      const x = i % W, y = i / W | 0;
+      for (let n = 0; n < 8; n++) {
+        const nx = x + NB8[n][0], ny = y + NB8[n][1];
+        if (!inMap(nx, ny)) continue;
+        const j = ny * W + nx;
+        if (fire[j] > 0 || burnt[j] > 0.5 || w.wat[j] || w.terrain[j] === T_SEA) continue;
+        const id = w.thingAt[j], t = id >= 0 ? w.things[id] : null;
+        const fuel = Math.min(1, grass[j] + (t && (t.kind === K_TREE || t.kind === K_BUSH) ? 0.5 : 0));
+        if (fuel < 0.12) continue;
+        const dry = clamp(1 - moist[j] * 1.6, 0.03, 1);
+        const p = FIRE.spread * fuel * dry * dry * (n >= 4 ? 0.7 : 1) * (rain > 0.2 ? FIRE.rainOut : 1);
+        if (rng() < p) ignite(w, j, false);
+      }
+    }
+  }
+
+  // island/src/core/plants.js
+  var clamp2 = (v, a, b) => v < a ? a : v > b ? b : v;
+  function stepPlants(sim2, count) {
+    const w = sim2.world, things = w.things, rng = sim2.rng, dtd = PLANT.step / DAY;
+    let c = w.plantCursor;
+    for (let k = 0; k < count && things.length; k++, c++) {
+      if (c >= things.length) c = 0;
+      const t = things[c];
+      if (!t || !t.alive || t.kind !== K_TREE && t.kind !== K_BUSH) continue;
+      const P = t.kind === K_TREE ? PLANT.tree : PLANT.bush, i = t.i;
+      t.wet += (w.moist[i] - t.wet) * Math.min(1, dtd * 0.9);
+      const m = t.wet;
+      t.age += dtd;
+      if (t.age > t.life) {
+        sim2.count.plantDeaths.age++;
+        removeThing(w, t);
+        continue;
+      }
+      if (m < 0.08) {
+        t.stress += dtd;
+        if (t.stress > (t.grown >= P.mature ? P.drought : P.drought * 0.5) && rng() < 0.25 * dtd) {
+          sim2.count.plantDeaths.drought++;
+          removeThing(w, t);
+          continue;
+        }
+      } else if (t.stress > 0) t.stress = Math.max(0, t.stress - dtd * 0.6);
+      w.moist[i] = Math.max(0, w.moist[i] - P.drink * dtd * (t.grown >= P.mature ? 1 : 0.4));
+      if (t.grown < P.mature) {
+        if (m > 0.2) t.grown += dtd * clamp2((m - 0.1) / 0.3, 0.3, 1);
+        continue;
+      }
+      if (t.kind === K_BUSH && t.sticks < 2) t.sticks = Math.min(2, t.sticks + dtd * 0.8);
+      if (m > P.needs && t.fruit < P.maxFruit) {
+        t.prog += P.fruitRate * dtd * clamp2((m - 0.1) / 0.2, 0.1, 1);
+        if (t.prog >= 1) {
+          t.prog -= 1;
+          t.fruit++;
+        }
+      }
+      if (P.fall > 0) {
+        if (t.fruit > 0 && rng() < P.fall * dtd * t.fruit) {
+          t.fruit--;
+          if (t.fallen < P.maxFallen) t.fallen++;
+        }
+        if (t.fallen > 0 && rng() < P.rot * dtd * t.fallen) t.fallen--;
+      }
+    }
+    w.plantCursor = c;
+  }
+  function dropSeed(sim2, kind, i, by) {
+    const w = sim2.world, rng = sim2.rng;
+    if (kind === "grass") {
+      if (w.cap[i] > 0 && w.wat[i] !== 2 && w.burnt[i] < 0.55 && w.grass[i] < 0.05 && rng() < 0.7) {
+        w.grass[i] = 0.07;
+        sim2.count.seeded.grass++;
+        return true;
+      }
+      return false;
+    }
+    const K2 = kind === "tree" ? K_TREE : K_BUSH, P = kind === "tree" ? PLANT.tree : PLANT.bush;
+    if (w.terrain[i] !== T_SOIL || w.wat[i] || w.wall[i] || w.thingAt[i] >= 0 || w.burnt[i] > 0.4) return false;
+    if (w.moist[i] < P.sproutAt) return false;
+    if (by !== "player" && rng() > P.germ) return false;
+    const x = i % W, y = i / W | 0;
+    let close = 0, near = 0;
+    for (let ay = -2; ay <= 2; ay++) for (let ax = -2; ax <= 2; ax++) {
+      const nx = x + ax, ny = y + ay;
+      if (!inMap(nx, ny)) continue;
+      const id = w.thingAt[ny * W + nx];
+      if (id < 0) continue;
+      const o = w.things[id];
+      if (o.kind !== K_TREE && o.kind !== K_BUSH) continue;
+      if (Math.abs(ax) <= 1 && Math.abs(ay) <= 1) {
+        if (o.kind === K_TREE || K2 === K_TREE) close++;
+        else close += 0.5;
+      }
+      near++;
+    }
+    if (close >= 1 || near >= 5) return false;
+    const t = addThing(w, K2, i, rng);
+    t.planted = by === "player";
+    t.by = by;
+    sim2.count.seeded[kind]++;
+    return t;
+  }
+
+  // island/src/core/animals.js
+  var clamp3 = (v, a, b) => v < a ? a : v > b ? b : v;
+  var PLAYER_ID = -2;
+  function addAnimal(sim2, sp, x, y, o = {}) {
+    const S = SPECIES[sp], rng = sim2.rng;
+    const a = {
+      id: sim2.nextId++,
+      sp,
+      x,
+      y,
+      px: x,
+      py: y,
+      dir: rng() < 0.5 ? 1 : -1,
+      sex: o.sex || (rng() < 0.5 ? "f" : "m"),
+      age: o.age ?? 0,
+      life: S.life * rng.range(0.8, 1.15),
+      hunger: o.hunger ?? rng.range(0.1, 0.4),
+      thirst: o.thirst ?? rng.range(0.05, 0.35),
+      energy: rng.range(0.6, 1),
+      cond: o.cond ?? rng.range(0.45, 0.7),
+      hp: S.hp,
+      state: "idle",
+      t: 0,
+      think: rng.range(0, 1.5),
+      tx: x,
+      ty: y,
+      target: -1,
+      gut: null,
+      gutNext: null,
+      preg: -1,
+      mateCd: o.mateCd ?? rng.range(0, 1.2),
+      mother: o.mother ?? -1,
+      weaned: o.mother === void 0 || o.mother < 0,
+      kids: 0,
+      group: o.group,
+      fleeX: 0,
+      fleeY: 0,
+      huntCd: 0,
+      stamina: 0,
+      attackCd: 0,
+      provoked: 0,
+      inTree: false,
+      air: false,
+      fast: false,
+      eating: false,
+      trek: false,
+      nap: false,
+      plenty: 0.62,
+      alive: true,
+      founder: !!o.founder,
+      born: sim2.day,
+      side: rng() < 0.5 ? 1 : -1,
+      blocked: 0,
+      lastHurt: null
+    };
+    sim2.animals.push(a);
+    sim2.byId.set(a.id, a);
+    sim2.pop[sp]++;
+    return a;
+  }
+  function newGroup(sim2, sp, x, y) {
+    const g = { id: sim2.nextGroup++, sp, cx: x, cy: y, n: 0, goal: null, goalT: 0, home: { x, y }, lake: -1, owner: -1 };
+    sim2.groups.set(g.id, g);
+    return g;
+  }
+  function isActive(S, hour) {
+    for (const [a, b] of S.active) if (hour >= a && hour < b) return true;
+    return false;
+  }
+  function forNear(sim2, x, y, r, fn) {
+    const x0 = Math.max(0, (x - r) / CH | 0), x1 = Math.min(CW - 1, (x + r) / CH | 0);
+    const y0 = Math.max(0, (y - r) / CH | 0), y1 = Math.min(CW - 1, (y + r) / CH | 0);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const list = sim2.agrid[cy * CW + cx];
+      for (let k = 0; k < list.length; k++) fn(list[k]);
+    }
+  }
+  function anchorOf(sim2, a, S) {
+    const g = sim2.groups.get(a.group);
+    if (!g) return a;
+    if (g.goal) return g.goal;
+    if (S.solitary) return g.home;
+    return { x: g.cx, y: g.cy };
+  }
+  function canStand(sim2, a, S, x, y) {
+    if (!inMap(x, y)) return false;
+    if (S.flies) return true;
+    const w = sim2.world, i = (y | 0) * W + (x | 0);
+    if (S.aquatic || S.swims) return w.terrain[i] !== T_SEA && !w.wall[i];
+    return walkable(w, i);
+  }
+  function stepTo(sim2, a, S, tx, ty, speed) {
+    const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+    if (d < 0.06) return true;
+    const w = sim2.world;
+    let sp = speed * DT;
+    if (S.flies) a.air = true;
+    else if (S.aquatic) {
+      if (w.wat[tileOf(a.x, a.y)] !== 2) sp = Math.min(sp, (speed > S.swim ? speed : S.walk) * DT);
+    } else if (w.wat[tileOf(a.x, a.y)] !== 0) sp *= 0.7;
+    a.inTree = false;
+    if (Math.abs(dx) > 0.05) a.dir = dx < 0 ? -1 : 1;
+    let nx, ny;
+    if (sp >= d) {
+      nx = tx;
+      ny = ty;
+    } else {
+      nx = a.x + dx / d * sp;
+      ny = a.y + dy / d * sp;
+    }
+    if (canStand(sim2, a, S, nx, ny)) {
+      a.x = nx;
+      a.y = ny;
+      if (a.blocked > 0) a.blocked--;
+      return sp >= d;
+    }
+    const base = Math.atan2(dy, dx);
+    for (let k = 0; k < 6; k++) {
+      const off = (k < 2 ? 0.75 : k < 4 ? 1.5 : 2.3) * (k % 2 ? -1 : 1) * a.side;
+      nx = a.x + Math.cos(base + off) * sp;
+      ny = a.y + Math.sin(base + off) * sp;
+      if (canStand(sim2, a, S, nx, ny)) {
+        a.x = nx;
+        a.y = ny;
+        if (++a.blocked > 60) {
+          a.side = -a.side;
+          a.blocked = 0;
+        }
+        return false;
+      }
+    }
+    return false;
+  }
+  function logEvent(sim2, kind, a, extra) {
+    const ev = sim2.events;
+    ev.push({ day: sim2.day, hour: sim2.hour, kind, sp: a.sp, x: a.x, y: a.y, extra });
+    if (ev.length > 400) ev.splice(0, 100);
+  }
+  function killAnimal(sim2, a, cause) {
+    if (!a.alive) return;
+    const S = SPECIES[a.sp];
+    a.alive = false;
+    a.hp = 0;
+    a.cause = cause;
+    sim2.pop[a.sp]--;
+    const d = sim2.count.deaths[a.sp];
+    d[cause] = (d[cause] || 0) + 1;
+    if (!a.weaned) {
+      const mom = sim2.byId.get(a.mother);
+      if (mom) mom.kids = Math.max(0, mom.kids - 1);
+    }
+    const size = clamp3(0.3 + 0.7 * (a.age / S.mature), 0.3, 1);
+    const lean = cause === "hunger" || cause === "thirst" ? 0.5 : cause === "fire" ? 0.6 : 1;
+    sim2.drops.push({ id: sim2.nextId++, kind: "carcass", sp: a.sp, x: a.x, y: a.y, meat: S.meat * size * lean, ttl: 1.3 * DAY, cause });
+    logEvent(sim2, "death", a, cause);
+  }
+  function hurtAnimal(sim2, a, dmg, by) {
+    if (!a.alive) return;
+    const S = SPECIES[a.sp];
+    a.hp -= dmg;
+    a.lastHurt = by;
+    if (a.hp <= 0) {
+      killAnimal(sim2, a, by);
+      return;
+    }
+    if (by === "player") {
+      const p = sim2.player;
+      if ((a.sp === "leopard" || a.sp === "crocodile") && a.hp > S.hp * 0.45) {
+        a.provoked = 30;
+        a.state = "chase";
+        a.target = PLAYER_ID;
+        a.stamina = S.stamina || 3;
+      } else startFlee(sim2, a, S, p.x, p.y, true);
+    }
+  }
+  function nerve(a) {
+    return a.hunger > 0.97 || a.thirst > 0.93 ? 0.2 : a.hunger > 0.8 || a.thirst > 0.8 ? 0.5 : 1;
+  }
+  function startFlee(sim2, a, S, tx, ty, alarm, from) {
+    a.state = "flee";
+    a.fleeX = tx;
+    a.fleeY = ty;
+    a.t = 2.2 + sim2.rng() * 1.8;
+    a.eating = false;
+    a.nap = false;
+    a.refuge = -1;
+    if (S.swims && from !== "crocodile") {
+      const w = sim2.world, x0 = a.x | 0, y0 = a.y | 0;
+      let bd = 7;
+      for (let ay = -6; ay <= 6; ay++) for (let ax = -6; ax <= 6; ax++) {
+        const x = x0 + ax, y = y0 + ay;
+        if (!inMap(x, y) || w.wat[y * W + x] !== 2) continue;
+        const d = Math.hypot(ax, ay), dt = Math.hypot(x + 0.5 - tx, y + 0.5 - ty);
+        if (d < bd && dt > d * 0.8) {
+          bd = d;
+          a.refuge = y * W + x;
+        }
+      }
+      if (a.refuge >= 0) a.t += 3;
+    } else if (S.climbs && !S.flies) {
+      const w = sim2.world;
+      let bd = 7;
+      forThings(w, a.x, a.y, 7, (t) => {
+        if (t.kind !== K_TREE || !isMature(t) || w.fire[t.i] > 0) return;
+        const d = Math.hypot(t.x - a.x, t.y - a.y), dt = Math.hypot(t.x - tx, t.y - ty);
+        if (d < bd && dt > d * 0.7) {
+          bd = d;
+          a.refuge = t.i;
+        }
+      });
+      if (a.refuge >= 0) a.t += 2;
+    }
+    if (alarm && !S.solitary) {
+      forNear(sim2, a.x, a.y, 7, (o) => {
+        if (o.group === a.group && o !== a && o.alive && o.state !== "flee" && sim2.rng() < 0.85) startFlee(sim2, o, S, tx, ty, false, from);
+      });
+    }
+  }
+  function findThreat(sim2, a, S, asleep, scale) {
+    const w = sim2.world;
+    let best = null, bd = 1e9;
+    const see = S.sense * scale * (asleep ? 0.75 : 1);
+    if (S.fears.length && !(a.inTree && S.climbs)) {
+      forNear(sim2, a.x, a.y, see, (o) => {
+        if (!o.alive || S.fears.indexOf(o.sp) < 0) return;
+        const st = o.state;
+        const f = st === "lurk" || st === "tolurk" ? 0.12 : st === "stalk" ? 0.72 : st === "sleep" || st === "eatmeat" || st === "idle" ? 0.3 : 1;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d > see * f) return;
+        if (st === "stalk" && sim2.rng() > 0.4) return;
+        if (d < bd) {
+          bd = d;
+          best = o;
+        }
+      });
+    }
+    const p = sim2.player;
+    if (p.alive && !p.hidden) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      let r = S.fearPlayer * (asleep ? 0.5 : 1) * (a.inTree ? 0.5 : 1);
+      if (p.tool === "torch") r = Math.max(r, 4.5);
+      if ((a.sp === "leopard" || a.sp === "crocodile") && a.hp < SPECIES[a.sp].hp * 0.45) r = 7;
+      if (d < r * scale && d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    const i = tileOf(a.x, a.y);
+    if (w.heat[i]) {
+      for (const s of sim2.structs) if (s.kind === "campfire" && s.fuel > 0) {
+        const d = Math.hypot(s.x - a.x, s.y - a.y);
+        if (d < 4.5 * scale && d < bd) {
+          bd = d;
+          best = s;
+        }
+      }
+    }
+    if (w.burning.length && !a.air) {
+      const x = a.x | 0, y = a.y | 0;
+      for (let ay = -2; ay <= 2; ay++) for (let ax = -2; ax <= 2; ax++) {
+        const nx = x + ax, ny = y + ay;
+        if (inMap(nx, ny) && w.fire[ny * W + nx] > 0) {
+          const d = Math.hypot(ax, ay);
+          if (d < bd) {
+            bd = d;
+            best = { x: nx + 0.5, y: ny + 0.5 };
+          }
+        }
+      }
+    }
+    return best;
+  }
+  function foodAt(S, t) {
+    if (!t || !t.alive || !isMature(t)) return 0;
+    if (t.kind === K_BUSH) return S.berryFood > 0 ? t.fruit : 0;
+    if (t.kind === K_TREE) return (S.climbs ? t.fruit : 0) + (S.flies ? 0 : t.fallen);
+    return 0;
+  }
+  function findFruit(sim2, a, S, r) {
+    const w = sim2.world, anc = anchorOf(sim2, a, S);
+    const x0 = Math.max(0, (a.x - r) / CH | 0), x1 = Math.min(CW - 1, (a.x + r) / CH | 0);
+    const y0 = Math.max(0, (a.y - r) / CH | 0), y1 = Math.min(CW - 1, (a.y + r) / CH | 0);
+    let best = null, bs = 0;
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const list = w.chunkThings[cy * CW + cx];
+      for (let k = 0; k < list.length; k++) {
+        const t = w.things[list[k]], f = foodAt(S, t);
+        if (f <= 0 || w.fire[t.i] > 0 || w.heat[t.i]) continue;
+        const d = Math.hypot(t.x - a.x, t.y - a.y);
+        if (d > r) continue;
+        const s = Math.min(f, 3) * (t.kind === K_TREE ? 1 : 0.5) / (1 + 0.3 * d) - 0.015 * Math.hypot(t.x - anc.x, t.y - anc.y);
+        if (!best || s > bs) {
+          best = t;
+          bs = s;
+        }
+      }
+    }
+    return best;
+  }
+  function fullness(sim2, a, S) {
+    const w = sim2.world, cx0 = a.x / CH | 0, cy0 = a.y / CH | 0;
+    let sum = 0, cap = 0;
+    for (let cy = Math.max(0, cy0 - 1); cy <= Math.min(CW - 1, cy0 + 1); cy++) for (let cx = Math.max(0, cx0 - 1); cx <= Math.min(CW - 1, cx0 + 1); cx++) {
+      const list = w.chunkThings[cy * CW + cx];
+      for (let k = 0; k < list.length; k++) {
+        const t = w.things[list[k]];
+        if (!t || !t.alive || !isMature(t)) continue;
+        if (t.kind === K_TREE) cap += PLANT.tree.maxFruit;
+        else if (t.kind === K_BUSH && S.berryFood > 0) cap += PLANT.bush.maxFruit;
+        else continue;
+        sum += foodAt(S, t);
+      }
+    }
+    return cap ? Math.min(1, sum / cap) : 0;
+  }
+  function findGrass(sim2, a, S) {
+    const w = sim2.world, anc = anchorOf(sim2, a, S), r = 6;
+    const x0 = a.x | 0, y0 = a.y | 0;
+    let best = -1, bs = -1e9;
+    for (let ay = -r; ay <= r; ay++) for (let ax = -r; ax <= r; ax++) {
+      const x = x0 + ax, y = y0 + ay;
+      if (!inMap(x, y)) continue;
+      const i = y * W + x, g = w.grass[i];
+      if (g < 0.3 || w.fire[i] > 0 || w.heat[i] || !walkable(w, i)) continue;
+      const s = g - 0.07 * Math.hypot(ax, ay) - 0.03 * Math.hypot(x + 0.5 - anc.x, y + 0.5 - anc.y) + (ax === 0 && ay === 0 ? 0.2 : 0);
+      if (s > bs) {
+        bs = s;
+        best = i;
+      }
+    }
+    return best;
+  }
+  function goSearch(sim2, a, S, map) {
+    const w = sim2.world, rng = sim2.rng, g = sim2.groups.get(a.group);
+    a.eating = false;
+    if (g && !g.goal) {
+      const cx0 = a.x / CH | 0, cy0 = a.y / CH | 0, far = a.hunger > 0.7 ? 14 : 7;
+      let best = -1, bs = 0;
+      for (let cy = Math.max(0, cy0 - far); cy <= Math.min(CW - 1, cy0 + far); cy++) {
+        for (let cx = Math.max(0, cx0 - far); cx <= Math.min(CW - 1, cx0 + far); cx++) {
+          const c = cy * CW + cx, v = map[c];
+          if (v < (map === w.chunkGrass ? 9 : 1.5) || cx === cx0 && cy === cy0) continue;
+          let s = v / (1 + 0.55 * Math.hypot(cx - cx0, cy - cy0)) * (0.8 + 0.4 * rng());
+          if (S.homeNearWater && w.wdist[(cy * CH + 4) * W + cx * CH + 4] > 10) s *= 0.25;
+          s /= 1 + 0.6 * sim2.chunkGroups[c];
+          if (s > bs) {
+            bs = s;
+            best = c;
+          }
+        }
+      }
+      if (best >= 0) {
+        for (let k = 0; k < 12; k++) {
+          const x = best % CW * CH + rng() * CH, y = (best / CW | 0) * CH + rng() * CH;
+          if (walkableXY(w, x, y)) {
+            g.goal = { x, y };
+            g.goalT = 100;
+            break;
+          }
+        }
+      }
+    }
+    if (g && g.goal) {
+      a.tx = g.goal.x + rng.range(-2, 2);
+      a.ty = g.goal.y + rng.range(-2, 2);
+    } else {
+      const ang = rng() * 6.283, d = rng.range(6, 16);
+      a.tx = clamp3(a.x + Math.cos(ang) * d, 2, W - 2);
+      a.ty = clamp3(a.y + Math.sin(ang) * d, 2, H - 2);
+    }
+    a.plenty *= 0.93;
+    a.state = "search";
+    a.t = 25;
+    a.think = 2.5;
+  }
+  function goSleep(sim2, a, S) {
+    if (a.state === "sleep") {
+      a.think = 3;
+      return;
+    }
+    a.eating = false;
+    if (S.climbs && !a.inTree) {
+      const w = sim2.world;
+      let best = null, bd = 9;
+      forThings(w, a.x, a.y, 8, (t) => {
+        if (t.kind !== K_TREE || !isMature(t) || w.fire[t.i] > 0) return;
+        const d = Math.hypot(t.x - a.x, t.y - a.y);
+        if (d < bd) {
+          bd = d;
+          best = t;
+        }
+      });
+      if (best && bd > 0.6) {
+        a.state = "tosleep";
+        a.target = best.id;
+        a.tx = best.x;
+        a.ty = best.y;
+        a.t = 12;
+        a.think = 12;
+        return;
+      }
+      if (best) a.inTree = true;
+    } else if (!S.solitary && !S.climbs) {
+      const anc = anchorOf(sim2, a, S);
+      if (Math.hypot(anc.x - a.x, anc.y - a.y) > S.spread * 1.3) {
+        regroup(sim2, a, S, anc);
+        return;
+      }
+    }
+    a.state = "sleep";
+    a.think = 3;
+  }
+  function forThings(w, x, y, r, fn) {
+    const x0 = Math.max(0, (x - r) / CH | 0), x1 = Math.min(CW - 1, (x + r) / CH | 0);
+    const y0 = Math.max(0, (y - r) / CH | 0), y1 = Math.min(CW - 1, (y + r) / CH | 0);
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const list = w.chunkThings[cy * CW + cx];
+      for (let k = 0; k < list.length; k++) fn(w.things[list[k]]);
+    }
+  }
+  function regroup(sim2, a, S, anc) {
+    const rng = sim2.rng, r = S.solitary ? S.territory * 0.3 : S.spread * 0.5;
+    a.tx = anc.x + rng.range(-r, r);
+    a.ty = anc.y + rng.range(-r, r);
+    a.state = "regroup";
+    a.t = 30;
+    a.think = 3;
+  }
+  function goDrink(sim2, a, S) {
+    const w = sim2.world, i = tileOf(a.x, a.y);
+    a.eating = false;
+    if (w.wat[i] === 2) {
+      a.state = "drink";
+      return;
+    }
+    if (w.wdist[i] === 65535) {
+      if (S.flies) {
+        regroup(sim2, a, S, anchorOf(sim2, a, S));
+        return;
+      }
+      a.state = "idle";
+      a.note = "nowater";
+      a.think = 4;
+      return;
+    }
+    a.state = "todrink";
+    a.t = 90;
+  }
+  function nearestCarcass(sim2, x, y, r) {
+    let best = null, bd = r;
+    for (const c of sim2.drops) {
+      if (c.kind !== "carcass" || c.meat <= 0.05) continue;
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+  function playerIsPrey(sim2, a, S, r) {
+    const p = sim2.player;
+    if (!p.alive || p.hidden || p.tool === "torch" && a.provoked <= 0) return false;
+    if (sim2.world.heat[tileOf(p.x, p.y)]) return false;
+    return Math.hypot(p.x - a.x, p.y - a.y) < r;
+  }
+  function goHunt(sim2, a, S) {
+    const rng = sim2.rng, w = sim2.world;
+    const c = nearestCarcass(sim2, a.x, a.y, S.sense + 3);
+    if (c) {
+      a.state = "tomeat";
+      a.target = c.id;
+      a.tx = c.x;
+      a.ty = c.y;
+      a.t = 30;
+      a.think = 30;
+      return;
+    }
+    if (a.age < S.mature * 0.7) {
+      rest(sim2, a, S);
+      return;
+    }
+    if (a.huntCd > 0) {
+      rest(sim2, a, S);
+      return;
+    }
+    let best = null, bs = 1e9;
+    forNear(sim2, a.x, a.y, S.sense, (o) => {
+      if (!o.alive || o.inTree || o.air || S.prey.indexOf(o.sp) < 0 || sim2.world.wat[tileOf(o.x, o.y)] === 2) return;
+      const d = Math.hypot(o.x - a.x, o.y - a.y);
+      if (d > S.sense) return;
+      const s = d + (o.weaned ? 0 : -2.5) + (o.state === "sleep" ? -2 : 0) + (o.state === "flee" ? 4 : 0);
+      if (s < bs) {
+        bs = s;
+        best = o;
+      }
+    });
+    if (best) {
+      a.state = "stalk";
+      a.target = best.id;
+      a.t = 45;
+      sim2.count.hunts.tries++;
+      return;
+    }
+    if (a.hunger > 0.72 && playerIsPrey(sim2, a, S, S.sense + 4)) {
+      a.state = "stalk";
+      a.target = PLAYER_ID;
+      a.t = 45;
+      return;
+    }
+    const g = sim2.groups.get(a.group), home = g ? g.home : a;
+    const reach = a.hunger > 0.75 ? 90 : S.territory;
+    let bc = -1, bv = 0;
+    for (let cidx = 0; cidx < CHN; cidx++) {
+      const v = sim2.chunkPrey[cidx];
+      if (v <= 0) continue;
+      const x = cidx % CW * CH + 4, y = (cidx / CW | 0) * CH + 4;
+      if (Math.hypot(x - home.x, y - home.y) > reach) continue;
+      const s = v / (4 + Math.hypot(x - a.x, y - a.y)) * (0.7 + 0.6 * rng());
+      if (s > bv) {
+        bv = s;
+        bc = cidx;
+      }
+    }
+    const p = sim2.player;
+    if (a.hunger > 0.72 && p.alive && !p.hidden) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y), s = 2 / (4 + d);
+      if (d < 90 && s > bv) {
+        bv = s;
+        bc = -2;
+      }
+    }
+    if (bc === -2) {
+      a.tx = p.x;
+      a.ty = p.y;
+    } else if (bc >= 0) {
+      a.tx = bc % CW * CH + rng() * CH;
+      a.ty = (bc / CW | 0) * CH + rng() * CH;
+    } else {
+      const ang = rng() * 6.283;
+      a.tx = clamp3(home.x + Math.cos(ang) * 12, 2, W - 2);
+      a.ty = clamp3(home.y + Math.sin(ang) * 12, 2, H - 2);
+    }
+    a.state = "prowl";
+    a.t = 30;
+    a.think = 2;
+  }
+  function hasRoom(sim2, f, S) {
+    const g = sim2.groups.get(f.group);
+    if (!g) return false;
+    if (S.aquatic) {
+      const L = sim2.world.lakes[g.lake];
+      if (!L) return false;
+      let n = 0;
+      for (const o of sim2.animals) if (o.alive && o.sp === f.sp) {
+        const og = sim2.groups.get(o.group);
+        if (og && og.lake === g.lake) n++;
+      }
+      return n < Math.max(2, L.wet / 40);
+    }
+    if (!S.territory) return true;
+    for (const o of sim2.animals) {
+      if (o === f || !o.alive || o.sp !== f.sp || o.sex !== "f" || o.age < S.mature || o.age < f.age) continue;
+      const og = sim2.groups.get(o.group);
+      if (og && og !== g && Math.hypot(og.home.x - g.home.x, og.home.y - g.home.y) < S.territory * 1.7) return false;
+    }
+    return true;
+  }
+  function receptive(f, a, S) {
+    return f.alive && f.sp === a.sp && f.sex === "f" && f.age >= S.mature && f.preg < 0 && f.mateCd <= 0 && f.cond >= S.breedCond && f.plenty >= (S.breedPlenty || 0) && f.kids === 0 && f.state !== "flee" && f.state !== "mating";
+  }
+  function tryMate(sim2, a, S) {
+    if (a.sex !== "m" || a.age < S.mature || a.mateCd > 0 || a.cond < 0.45 || a.hunger > 0.6) return false;
+    let best = null, bd = 1e9;
+    const test = (f) => {
+      if (f === a || !receptive(f, a, S)) return;
+      if (S.nests) {
+        let tree = false;
+        forThings(sim2.world, f.x, f.y, 9, (t) => {
+          if (t.kind === K_TREE && isMature(t)) tree = true;
+        });
+        if (!tree) return;
+      }
+      const d = Math.hypot(f.x - a.x, f.y - a.y);
+      if (d < bd) {
+        bd = d;
+        best = f;
+      }
+    };
+    if (S.solitary) {
+      for (const f of sim2.animals) if (f.sp === a.sp && f !== a && receptive(f, a, S) && hasRoom(sim2, f, S)) test(f);
+      if (bd > 170) best = null;
+      if (!best) {
+        a.mateCd = 0.3;
+        return false;
+      }
+    } else {
+      forNear(sim2, a.x, a.y, 16, test);
+      if (bd > 16) best = null;
+      if (!best && sim2.pop[a.sp] < 30) {
+        bd = 1e9;
+        for (const f of sim2.animals) if (f.sp === a.sp) test(f);
+        if (bd > 70) best = null;
+      }
+    }
+    if (!best) {
+      a.mateCd = 0.06;
+      return false;
+    }
+    a.state = "tomate";
+    a.target = best.id;
+    a.t = S.solitary || bd > 16 ? 120 : 25;
+    a.think = a.t;
+    return true;
+  }
+  function rest(sim2, a, S) {
+    const anc = anchorOf(sim2, a, S);
+    const d = Math.hypot(anc.x - a.x, anc.y - a.y);
+    const g = sim2.groups.get(a.group);
+    if (d > (S.solitary ? S.territory * 0.7 : g && g.goal ? 4 : S.spread)) {
+      regroup(sim2, a, S, anc);
+      return;
+    }
+    a.state = "idle";
+    a.think = 1.5 + sim2.rng() * 1.5;
+  }
+  function youngThink(sim2, a, S, mom) {
+    const d = Math.hypot(mom.x - a.x, mom.y - a.y);
+    a.think = 0.7;
+    if (d > 1.7) {
+      a.state = "follow";
+      return;
+    }
+    if (a.hunger > 0.25 && mom.state !== "flee" && mom.state !== "chase" && mom.state !== "stalk" && mom.state !== "mating") {
+      a.state = "nurse";
+      a.t = 2.5;
+      a.think = 2.5;
+      return;
+    }
+    if (mom.state === "sleep") {
+      a.state = "sleep";
+      a.think = 2;
+      if (mom.inTree) a.inTree = true;
+      return;
+    }
+    a.state = "idle";
+  }
+  function crocThink(sim2, a, S, active) {
+    const w = sim2.world, rng = sim2.rng, g = sim2.groups.get(a.group);
+    let L = g && g.lake >= 0 ? w.lakes[g.lake] : null;
+    if (!L || L.wet < 4) {
+      let best = null;
+      for (const o of w.lakes) if (o.wet >= 4 && (!best || Math.hypot(o.x - a.x, o.y - a.y) < Math.hypot(best.x - a.x, best.y - a.y))) best = o;
+      if (!best) {
+        a.state = "idle";
+        a.think = 5;
+        return;
+      }
+      if (g) {
+        g.lake = best.id;
+        g.home = { x: best.x, y: best.y };
+      }
+      a.trek = true;
+      a.state = "trek";
+      a.tx = best.x;
+      a.ty = best.y;
+      a.t = 240;
+      a.think = 240;
+      return;
+    }
+    a.trek = false;
+    if (w.wdist[tileOf(a.x, a.y)] > 2 && w.wat[tileOf(a.x, a.y)] !== 2) {
+      a.state = "trek";
+      a.tx = L.x;
+      a.ty = L.y;
+      a.t = 120;
+      a.think = 120;
+      return;
+    }
+    if (a.hunger > S.eatAt) {
+      const c = nearestCarcass(sim2, a.x, a.y, 6);
+      if (c && w.wdist[tileOf(c.x, c.y)] <= 2) {
+        a.state = "tomeat";
+        a.target = c.id;
+        a.tx = c.x;
+        a.ty = c.y;
+        a.t = 30;
+        a.think = 30;
+        return;
+      }
+    }
+    if (tryMate(sim2, a, S)) return;
+    const edge = [];
+    if (!active && a.hunger < 0.8) {
+      if (a.state === "sleep") {
+        a.think = 4;
+        return;
+      }
+      for (let k = 0; k < 30 && edge.length < 1; k++) {
+        const t = L.tiles[rng.int(L.tiles.length)], x = t % W, y = t / W | 0;
+        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const j = (y + ay) * W + x + ax;
+          if (w.wat[j] === 0 && w.wdist[j] === 0 && walkable(w, j)) {
+            edge.push(j);
+            break;
+          }
+        }
+      }
+      if (edge.length) {
+        a.tx = edge[0] % W + 0.5;
+        a.ty = (edge[0] / W | 0) + 0.5;
+        a.state = "tobask";
+        a.t = 60;
+        a.think = 60;
+        return;
+      }
+      a.state = "sleep";
+      a.think = 4;
+      return;
+    }
+    if (a.state === "lurk" && rng() < 0.9) {
+      a.think = 6;
+      return;
+    }
+    if (L.drinks.length && rng() < 0.7) {
+      const dpos = L.drinks[rng.int(L.drinks.length)];
+      let bj = -1, bd = 1e9;
+      for (const t of L.tiles) {
+        if (w.wat[t] !== 2) continue;
+        const d = Math.hypot(t % W + 0.5 - dpos.x, (t / W | 0) + 0.5 - dpos.y);
+        if (d < bd) {
+          bd = d;
+          bj = t;
+        }
+      }
+      if (bj >= 0) edge.push(bj);
+    }
+    for (let k = 0; k < 40 && !edge.length; k++) {
+      const t = L.tiles[rng.int(L.tiles.length)];
+      if (w.wat[t] !== 2) continue;
+      if (w.wat[t + 1] !== 2 || w.wat[t - 1] !== 2 || w.wat[t + W] !== 2 || w.wat[t - W] !== 2) edge.push(t);
+      else if (k > 30) edge.push(t);
+    }
+    if (!edge.length) {
+      a.state = "idle";
+      a.think = 4;
+      return;
+    }
+    a.tx = edge[0] % W + 0.5;
+    a.ty = (edge[0] / W | 0) + 0.5;
+    a.state = "tolurk";
+    a.t = 60;
+    a.think = 60;
+  }
+  function think(sim2, a, S) {
+    const rng = sim2.rng;
+    a.fast = false;
+    a.note = "";
+    a.think = 1 + rng() * 0.8;
+    if (!a.weaned) {
+      const mom = sim2.byId.get(a.mother);
+      if (mom && mom.alive) return youngThink(sim2, a, S, mom);
+    }
+    const active = isActive(S, sim2.hour);
+    if (a.provoked > 0 && playerIsPrey(sim2, a, S, 14)) {
+      a.state = "chase";
+      a.target = PLAYER_ID;
+      a.stamina = S.stamina || 3;
+      return;
+    }
+    if (S.aquatic) return crocThink(sim2, a, S, active);
+    const urgentDrink = a.thirst > 0.85, urgentEat = a.hunger > 0.85;
+    if (a.energy < 0.08) a.nap = true;
+    else if (a.energy > 0.5 || urgentDrink || urgentEat) a.nap = false;
+    if (!urgentDrink && !urgentEat && (!active || a.nap)) return goSleep(sim2, a, S);
+    const uT = a.thirst / S.drinkAt, uH = a.hunger / (a.eating ? S.eatAt * 0.2 : S.eatAt);
+    if (urgentDrink || uT >= 1 && uT >= uH && !urgentEat) return goDrink(sim2, a, S);
+    if (uH >= 1) {
+      if (S.diet === "meat") return goHunt(sim2, a, S);
+      if (S.fruit && (S.diet === "fruit" || a.hunger > S.eatAt * 0.6)) {
+        const t = findFruit(sim2, a, S, S.diet === "fruit" ? S.sense + 3 : 5);
+        if (t) {
+          a.state = "tofruit";
+          a.target = t.id;
+          a.tx = t.x;
+          a.ty = t.y;
+          a.t = 25;
+          a.think = 4;
+          return;
+        }
+      }
+      if (S.diet === "grass") {
+        const i = findGrass(sim2, a, S);
+        if (i >= 0) {
+          a.state = "graze";
+          a.tx = i % W + 0.5;
+          a.ty = (i / W | 0) + 0.5;
+          a.t = 20;
+          a.think = 2.2;
+          return;
+        }
+        return goSearch(sim2, a, S, sim2.world.chunkGrass);
+      }
+      return goSearch(sim2, a, S, sim2.world.chunkFruit);
+    }
+    a.eating = false;
+    if (active && tryMate(sim2, a, S)) return;
+    if (S.territory && active && a.age >= S.mature) {
+      const g = sim2.groups.get(a.group);
+      let intruder = null;
+      if (g && Math.hypot(g.home.x - a.x, g.home.y - a.y) < S.territory * 0.6) {
+        forNear(sim2, a.x, a.y, 7, (o) => {
+          if (o !== a && o.alive && o.sp === a.sp && o.sex === a.sex && o.age >= S.mature && o.group !== a.group && Math.hypot(o.x - a.x, o.y - a.y) < 7) intruder = o;
+        });
+      }
+      if (intruder) {
+        a.state = "chaseoff";
+        a.target = intruder.id;
+        a.t = 4;
+        a.think = 4;
+        startFlee(sim2, intruder, S, a.x, a.y, false);
+        hurtAnimal(sim2, intruder, S.hp * 0.45, "rival");
+        sim2.count.fights = (sim2.count.fights || 0) + 1;
+        return;
+      }
+    }
+    rest(sim2, a, S);
+  }
+  function poop(sim2, a, S) {
+    const w = sim2.world, gut = a.gut, rng = sim2.rng;
+    a.gut = null;
+    const x = a.x | 0, y = a.y | 0;
+    const near = () => {
+      const nx = x + rng.between(-2, 2), ny = y + rng.between(-2, 2);
+      return inMap(nx, ny) ? ny * W + nx : y * W + x;
+    };
+    for (let k = 0; k < gut.tree; k++) dropSeed(sim2, "tree", near(), a.sp);
+    for (let k = 0; k < gut.bush; k++) dropSeed(sim2, "bush", near(), a.sp);
+    if (gut.grass > 0.3) {
+      dropSeed(sim2, "grass", y * W + x, a.sp);
+      dropSeed(sim2, "grass", near(), a.sp);
+    }
+    sim2.count.poops++;
+    if (sim2.drops.length < 500) sim2.drops.push({ id: sim2.nextId++, kind: "dung", x: a.x, y: a.y, ttl: 0.35 * DAY, sp: a.sp });
+    if (!a.air && a.state !== "sleep") {
+      a.back = a.state;
+      a.state = "poop";
+      a.t = 1.3;
+    }
+  }
+  function eatSeeds(a, kind, n) {
+    if (!a.gutNext) a.gutNext = { t: 0, tree: 0, bush: 0, grass: 0 };
+    a.gutNext[kind] += n;
+  }
+  function giveBirth(sim2, a, S) {
+    const rng = sim2.rng, n = rng.between(S.litter[0], S.litter[1]);
+    a.preg = -1;
+    a.mateCd = S.restAfterBirth;
+    for (let k = 0; k < n; k++) {
+      addAnimal(sim2, a.sp, a.x, a.y, { age: 0, group: a.group, mother: a.id, hunger: 0.25, thirst: 0.1, cond: 0.5, mateCd: 0 });
+      a.kids++;
+      a.cond = Math.max(0, a.cond - 0.1);
+    }
+    sim2.count.births[a.sp] += n;
+    logEvent(sim2, "birth", a, n);
+  }
+  function hitPlayer(sim2, a, S) {
+    if (a.attackCd > 0) return;
+    a.attackCd = 1.1;
+    sim2.hurtPlayer(S.bite, a.sp);
+    if (!sim2.player.alive) {
+      a.hunger = Math.max(0, a.hunger - 0.7);
+      a.provoked = 0;
+      a.state = "idle";
+      a.think = 2;
+    }
+  }
+  function tickAnimal(sim2, a) {
+    const S = SPECIES[a.sp], w = sim2.world, dd = DT / DAY, rng = sim2.rng;
+    a.px = a.x;
+    a.py = a.y;
+    a.age += dd;
+    const asleep = a.state === "sleep";
+    const work = asleep ? 0.55 : a.fast ? 1.6 : 1;
+    a.hunger += S.hungerPerDay * dd * work * (a.preg >= 0 ? 1.15 : 1);
+    const i = tileOf(a.x, a.y);
+    if (S.aquatic) a.thirst = w.wdist[i] <= 1 || w.wat[i] ? 0 : a.thirst + 1.2 * dd;
+    else a.thirst += S.thirstPerDay * dd * work;
+    a.energy = asleep ? Math.min(1, a.energy + S.sleepGain * dd) : Math.max(0, a.energy - S.awakeDrain * dd * (a.fast ? 2 : 1));
+    a.cond = clamp3(a.cond + (0.5 - a.hunger) * S.condRate * dd, 0, 1);
+    let cause = null;
+    if (a.hunger >= 1) {
+      a.hunger = 1;
+      if (a.cond < 0.12) {
+        a.hp -= S.hp * dd / S.starveDays;
+        cause = "hunger";
+      }
+    }
+    if (a.thirst >= 1) {
+      a.thirst = 1;
+      a.hp -= S.hp * dd / 0.5;
+      cause = "thirst";
+    }
+    if (!cause && a.hp < S.hp && a.hunger < 0.6 && a.thirst < 0.9) a.hp = Math.min(S.hp, a.hp + S.hp * dd * 0.6);
+    if (w.fire[i] > 0 && !a.air) {
+      a.hp -= FIRE.damage * DT;
+      cause = "fire";
+    }
+    if (a.age > a.life) {
+      a.hp = 0;
+      cause = "old age";
+    }
+    if (a.hp <= 0) {
+      killAnimal(sim2, a, cause || a.lastHurt || "wounds");
+      return;
+    }
+    a.air = false;
+    if (a.mateCd > 0) a.mateCd -= dd;
+    if (a.huntCd > 0) a.huntCd -= DT;
+    if (a.attackCd > 0) a.attackCd -= DT;
+    if (a.provoked > 0) a.provoked -= DT;
+    if (!a.weaned && a.age >= S.wean) {
+      a.weaned = true;
+      const mom = sim2.byId.get(a.mother);
+      if (mom) mom.kids = Math.max(0, mom.kids - 1);
+    }
+    if (a.preg >= 0) {
+      a.preg -= dd;
+      if (a.preg <= 0) giveBirth(sim2, a, S);
+    }
+    if (a.gut) {
+      a.gut.t -= DT;
+      if (a.gut.t <= 0 && a.state !== "flee" && a.state !== "chase" && a.state !== "mating") poop(sim2, a, S);
+    } else if (a.gutNext) {
+      a.gut = a.gutNext;
+      a.gut.t = S.digest * DAY;
+      a.gutNext = null;
+    }
+    const st = a.state;
+    if (st !== "flee" && st !== "chase" && st !== "lunge" && st !== "attack" && (sim2.tick + a.id) % 4 === 0) {
+      const th = findThreat(sim2, a, S, asleep, nerve(a));
+      if (th) startFlee(sim2, a, S, th.x, th.y, true, th.sp);
+    }
+    a.think -= DT;
+    a.t -= DT;
+    switch (a.state) {
+      case "idle":
+        if (a.think <= 0) think(sim2, a, S);
+        break;
+      case "sleep":
+        if (a.think <= 0) think(sim2, a, S);
+        break;
+      case "regroup":
+      case "search":
+      case "prowl":
+        if (stepTo(sim2, a, S, a.tx, a.ty, S.walk) || a.think <= 0 || a.t <= 0) think(sim2, a, S);
+        break;
+      case "trek":
+        if (stepTo(sim2, a, S, a.tx, a.ty, S.walk) || a.t <= 0 || w.wat[i] === 2) {
+          a.trek = false;
+          think(sim2, a, S);
+        }
+        break;
+      case "flee": {
+        const dx = a.x - a.fleeX, dy = a.y - a.fleeY, d = Math.hypot(dx, dy) || 1;
+        a.fast = true;
+        if (a.refuge >= 0) {
+          if (stepTo(sim2, a, S, a.refuge % W + 0.5, (a.refuge / W | 0) + 0.55, S.run) && S.climbs) {
+            const id = w.thingAt[a.refuge];
+            if (id >= 0 && w.things[id].kind === K_TREE) {
+              a.inTree = true;
+              a.fast = false;
+              a.state = "perch";
+              a.t = 6 + rng() * 5;
+              break;
+            }
+            a.refuge = -1;
+          }
+        } else stepTo(sim2, a, S, clamp3(a.x + dx / d * 5, 1.5, W - 1.5), clamp3(a.y + dy / d * 5, 1.5, H - 1.5), S.run);
+        if (a.t <= 0) {
+          const th = findThreat(sim2, a, S, false, 1.5 * nerve(a));
+          if (th) {
+            a.fleeX = th.x;
+            a.fleeY = th.y;
+            a.t = 1.5;
+          } else {
+            a.fast = false;
+            a.state = "idle";
+            a.think = 0.5 + rng();
+          }
+        }
+        break;
+      }
+      case "todrink": {
+        if (w.wdist[i] === 0) {
+          a.state = "drink";
+          for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const j = i + ay * W + ax, id = w.lakeId[j];
+            if (w.wat[j] === 2 && id >= 0) {
+              const L = w.lakes[id];
+              L.drinks.push({ x: a.x, y: a.y });
+              if (L.drinks.length > 10) L.drinks.shift();
+              a.dir = ax || a.dir;
+              break;
+            }
+          }
+          break;
+        }
+        const nx = w.wnext[i];
+        if (nx < 0 || a.t <= 0) {
+          think(sim2, a, S);
+          break;
+        }
+        stepTo(sim2, a, S, nx % W + 0.5, (nx / W | 0) + 0.5, a.thirst > 0.85 ? S.walk * 1.5 : S.walk);
+        break;
+      }
+      case "drink":
+        a.thirst -= 0.13 * DT;
+        if (a.thirst <= 0.02) {
+          a.thirst = 0;
+          think(sim2, a, S);
+        }
+        break;
+      case "graze": {
+        if (Math.abs(a.x - a.tx) + Math.abs(a.y - a.ty) > 0.12) {
+          stepTo(sim2, a, S, a.tx, a.ty, S.walk);
+          if (a.t <= 0) think(sim2, a, S);
+          break;
+        }
+        const g = w.grass[i], bite = Math.min(S.graze * DT * (g * g / (g * g + 0.5)) * 1.5, g - GRASS.floor);
+        if (bite <= 0 || w.fire[i] > 0) {
+          think(sim2, a, S);
+          break;
+        }
+        w.grass[i] = g - bite;
+        a.hunger = Math.max(0, a.hunger - bite * S.grassFood * (a.weaned ? 1 : 0.5));
+        a.eating = true;
+        eatSeeds(a, "grass", bite);
+        a.plenty += (g - a.plenty) * 4e-3;
+        if (a.hunger <= 0.02 || g - bite < 0.25 || a.think <= 0) think(sim2, a, S);
+        break;
+      }
+      case "tofruit": {
+        const t = w.things[a.target];
+        if (!t || foodAt(S, t) <= 0 || a.t <= 0) {
+          think(sim2, a, S);
+          break;
+        }
+        if (stepTo(sim2, a, S, t.x, t.y + 0.05, S.walk) || Math.hypot(t.x - a.x, t.y - a.y) < 0.5) {
+          a.state = "eatfruit";
+          a.t = S.flies ? 1.8 : 2.4;
+          a.inTree = !!S.climbs && t.kind === K_TREE && t.fruit > 0;
+        } else if (a.think <= 0) think(sim2, a, S);
+        break;
+      }
+      case "eatfruit": {
+        if (a.t > 0) break;
+        const t = w.things[a.target];
+        if (!t || foodAt(S, t) <= 0) {
+          think(sim2, a, S);
+          break;
+        }
+        if (S.diet === "fruit") a.plenty += (fullness(sim2, a, S) - a.plenty) * 0.08;
+        let food;
+        if (t.kind === K_BUSH) {
+          t.fruit--;
+          food = S.berryFood;
+          eatSeeds(a, "bush", 1);
+        } else {
+          if (S.climbs && t.fruit > 0) t.fruit--;
+          else t.fallen--;
+          food = S.fruitFood;
+          eatSeeds(a, "tree", 1);
+        }
+        a.hunger = Math.max(0, a.hunger - food * (a.weaned ? 1 : 0.5));
+        if (S.fruitWater) a.thirst = Math.max(0, a.thirst - S.fruitWater * (t.kind === K_BUSH ? 0.5 : 1));
+        a.eating = true;
+        if (a.hunger <= 0.03 || foodAt(S, t) <= 0 || a.thirst > 0.85) think(sim2, a, S);
+        else a.t = S.flies ? 1.8 : 2.4;
+        break;
+      }
+      case "tosleep": {
+        const t = w.things[a.target];
+        if (!t || !t.alive || a.t <= 0) {
+          a.state = "sleep";
+          a.think = 3;
+          break;
+        }
+        if (stepTo(sim2, a, S, t.x, t.y + 0.05, S.walk)) {
+          a.state = "sleep";
+          a.inTree = true;
+          a.think = 3;
+        }
+        break;
+      }
+      case "perch":
+        a.inTree = true;
+        if (a.t <= 0) {
+          a.state = "idle";
+          a.think = 0.2;
+        }
+        break;
+      case "poop":
+        if (a.t <= 0) {
+          a.state = "idle";
+          think(sim2, a, S);
+        }
+        break;
+      case "follow": {
+        const mom = sim2.byId.get(a.mother);
+        if (!mom || !mom.alive) {
+          think(sim2, a, S);
+          break;
+        }
+        const d = Math.hypot(mom.x - a.x, mom.y - a.y);
+        a.fast = d > 4;
+        if (d > 1.1) stepTo(sim2, a, S, mom.x, mom.y, d > 4 ? S.run : S.walk * 1.4);
+        if (a.think <= 0) think(sim2, a, S);
+        break;
+      }
+      case "nurse": {
+        const mom = sim2.byId.get(a.mother);
+        if (!mom || !mom.alive || Math.hypot(mom.x - a.x, mom.y - a.y) > 2.2 || a.t <= 0 || a.hunger <= 0.02) {
+          a.state = "idle";
+          a.think = 0.3;
+          break;
+        }
+        a.hunger = Math.max(0, a.hunger - 0.1 * DT);
+        a.thirst = Math.max(0, a.thirst - 0.12 * DT);
+        mom.hunger += 0.03 * DT;
+        break;
+      }
+      case "tomate": {
+        const f = sim2.byId.get(a.target);
+        if (!f || !receptive(f, a, S) || a.t <= 0) {
+          a.mateCd = 0.05;
+          a.state = "idle";
+          a.think = 0.5;
+          break;
+        }
+        const d = Math.hypot(f.x - a.x, f.y - a.y);
+        if (d < 1) {
+          a.state = "mating";
+          a.t = 3;
+          a.think = 9;
+          f.state = "mating";
+          f.t = 3;
+          f.think = 9;
+          f.target = a.id;
+          f.eating = false;
+          f.preg = S.gest * rng.range(0.9, 1.1);
+          a.mateCd = 0.5;
+          f.mateCd = S.gest + 0.2;
+          sim2.count.matings++;
+          logEvent(sim2, "mate", a);
+        } else stepTo(sim2, a, S, f.x, f.y, S.walk * 1.4);
+        break;
+      }
+      case "mating":
+        if (a.t <= 0) {
+          a.state = "idle";
+          a.think = 0.5;
+        }
+        break;
+      case "stalk": {
+        const isP = a.target === PLAYER_ID, o = isP ? sim2.player : sim2.byId.get(a.target);
+        if (!o || !o.alive || a.t <= 0 || (isP ? !playerIsPrey(sim2, a, S, 16) : o.inTree || o.air || w.wat[tileOf(o.x, o.y)] === 2)) {
+          a.state = "idle";
+          a.think = 0.5;
+          a.huntCd = 10;
+          break;
+        }
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d < S.charge || o.state === "flee" && d < S.charge * 2) {
+          a.state = "chase";
+          a.stamina = S.stamina;
+          break;
+        }
+        if (d > S.sense * 1.6) {
+          a.huntCd = 15;
+          a.state = "idle";
+          a.think = 1;
+          a.plenty *= 0.9;
+          break;
+        }
+        stepTo(sim2, a, S, o.x, o.y, S.stalk);
+        break;
+      }
+      case "chase": {
+        const isP = a.target === PLAYER_ID, o = isP ? sim2.player : sim2.byId.get(a.target);
+        if (!o || !o.alive || (isP ? !playerIsPrey(sim2, a, S, 18) : o.inTree || o.air || w.wat[tileOf(o.x, o.y)] === 2)) {
+          a.state = "idle";
+          a.think = 3;
+          a.fast = false;
+          a.huntCd = 30 + rng() * 30;
+          break;
+        }
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        a.fast = true;
+        if (d < 0.8) {
+          if (isP) {
+            a.state = "attack";
+            a.t = 12;
+            break;
+          }
+          killAnimal(sim2, o, a.sp);
+          sim2.count.hunts.kills++;
+          a.plenty += (1 - a.plenty) * 0.4;
+          a.fast = false;
+          a.state = "tomeat";
+          a.tx = o.x;
+          a.ty = o.y;
+          a.t = 20;
+          a.think = 20;
+          a.target = sim2.drops[sim2.drops.length - 1].id;
+          break;
+        }
+        a.stamina -= DT;
+        if (a.stamina <= 0 || d > 14) {
+          a.huntCd = 40 + rng() * 50;
+          a.fast = false;
+          a.state = "idle";
+          a.think = 5;
+          a.plenty *= 0.8;
+          if (isP) a.provoked = 0;
+          break;
+        }
+        stepTo(sim2, a, S, o.x, o.y, S.run);
+        break;
+      }
+      case "attack": {
+        const p = sim2.player, d = Math.hypot(p.x - a.x, p.y - a.y);
+        if (!p.alive || !playerIsPrey(sim2, a, S, 10) || a.t <= 0 || a.hp < S.hp * 0.45) {
+          a.state = "idle";
+          a.think = 1;
+          a.huntCd = 30;
+          break;
+        }
+        if (d > 1) stepTo(sim2, a, S, p.x, p.y, S.aquatic ? S.walk * 2 : S.run * 0.75);
+        else hitPlayer(sim2, a, S);
+        break;
+      }
+      case "chaseoff": {
+        const o = sim2.byId.get(a.target);
+        if (!o || !o.alive || a.t <= 0) {
+          a.state = "idle";
+          a.think = 1;
+          a.fast = false;
+          break;
+        }
+        a.fast = true;
+        stepTo(sim2, a, S, o.x, o.y, S.run * 0.8);
+        break;
+      }
+      case "tomeat": {
+        let c = null;
+        for (const dr of sim2.drops) if (dr.id === a.target) {
+          c = dr;
+          break;
+        }
+        if (!c || c.meat <= 0 || a.t <= 0) {
+          a.state = "idle";
+          a.think = 0.5;
+          break;
+        }
+        a.trek = true;
+        const there = stepTo(sim2, a, S, c.x, c.y, S.walk) || Math.hypot(c.x - a.x, c.y - a.y) < 0.7;
+        a.trek = false;
+        if (there) {
+          a.state = "eatmeat";
+          a.t = 60;
+          a.think = 60;
+        }
+        break;
+      }
+      case "eatmeat": {
+        let c = null;
+        for (const dr of sim2.drops) if (dr.id === a.target) {
+          c = dr;
+          break;
+        }
+        if (!c || c.meat <= 0 || a.t <= 0) {
+          a.state = "idle";
+          a.think = 0.5;
+          break;
+        }
+        const bite = Math.min(c.meat, S.eatRate * DT);
+        c.meat -= bite;
+        a.hunger = Math.max(0, a.hunger - bite * S.meatFood);
+        if (a.hunger <= 0.02) {
+          a.state = S.aquatic ? "idle" : "sleep";
+          a.think = S.aquatic ? 1 : 40;
+        }
+        break;
+      }
+      case "tobask":
+        if (stepTo(sim2, a, S, a.tx, a.ty, S.swim) || a.t <= 0) {
+          a.state = "sleep";
+          a.think = 4;
+        }
+        break;
+      case "tolurk":
+        if (stepTo(sim2, a, S, a.tx, a.ty, S.swim) || a.t <= 0) {
+          a.state = "lurk";
+          a.think = 8;
+        }
+        break;
+      case "lurk": {
+        if (a.huntCd <= 0 && a.hunger > S.eatAt && (sim2.tick + a.id) % 3 === 0) {
+          let prey = null, bd = S.sense;
+          forNear(sim2, a.x, a.y, S.sense, (o) => {
+            if (!o.alive || o.inTree || o.air || S.prey.indexOf(o.sp) < 0) return;
+            const d = Math.hypot(o.x - a.x, o.y - a.y);
+            if (d < bd) {
+              bd = d;
+              prey = o;
+            }
+          });
+          if (prey) {
+            a.state = "lunge";
+            a.target = prey.id;
+            a.t = 0.8;
+            sim2.count.hunts.tries++;
+            break;
+          }
+          if (playerIsPrey(sim2, a, S, 2.6)) {
+            a.state = "lunge";
+            a.target = PLAYER_ID;
+            a.t = 0.8;
+            break;
+          }
+        }
+        if (a.think <= 0) think(sim2, a, S);
+        break;
+      }
+      case "lunge": {
+        const isP = a.target === PLAYER_ID, o = isP ? sim2.player : sim2.byId.get(a.target);
+        if (!o || !o.alive || a.t <= 0) {
+          a.huntCd = 25;
+          a.state = "lurk";
+          a.think = 6;
+          a.fast = false;
+          break;
+        }
+        a.fast = true;
+        a.trek = true;
+        stepTo(sim2, a, S, o.x, o.y, S.run);
+        a.trek = false;
+        if (Math.hypot(o.x - a.x, o.y - a.y) < 0.8) {
+          a.fast = false;
+          if (isP) {
+            hitPlayer(sim2, a, S);
+            a.state = "attack";
+            a.t = 5;
+            break;
+          }
+          if (rng() < S.lungeHit) {
+            killAnimal(sim2, o, a.sp);
+            sim2.count.hunts.kills++;
+            a.state = "tomeat";
+            a.target = sim2.drops[sim2.drops.length - 1].id;
+            a.tx = o.x;
+            a.ty = o.y;
+            a.t = 20;
+            a.think = 20;
+          } else {
+            startFlee(sim2, o, SPECIES[o.sp], a.x, a.y, true);
+            a.huntCd = 25;
+            a.state = "lurk";
+            a.think = 6;
+          }
+        }
+        break;
+      }
+      default:
+        a.state = "idle";
+    }
+  }
+  function describe(a) {
+    const say2 = {
+      perch: "Hiding in a tree",
+      idle: a.note === "nowater" ? "Cannot reach water" : "Resting",
+      sleep: a.sp === "crocodile" ? "Basking asleep" : "Sleeping",
+      regroup: a.sp === "leopard" ? "Walking its territory" : "Rejoining its group",
+      search: "Searching for food",
+      prowl: "Prowling for prey",
+      trek: "Moving to new water",
+      flee: "Fleeing",
+      todrink: "Walking to water",
+      drink: "Drinking",
+      graze: "Grazing",
+      tofruit: "Going to fruit",
+      eatfruit: "Eating fruit",
+      tosleep: "Going to its sleeping tree",
+      poop: "Dropping seeds",
+      follow: "Following its mother",
+      nurse: "Nursing",
+      tomate: "Courting",
+      mating: "Mating",
+      stalk: "Stalking prey",
+      chase: "Chasing",
+      attack: "Attacking",
+      chaseoff: "Driving off a rival",
+      tomeat: "Going to a carcass",
+      eatmeat: "Eating meat",
+      tobask: "Going to bask",
+      tolurk: "Swimming to an ambush",
+      lurk: "Lying in ambush",
+      lunge: "Striking"
+    };
+    return say2[a.state] || a.state;
+  }
+  function iconOf(a) {
+    switch (a.state) {
+      case "sleep":
+        return "sleep";
+      case "drink":
+        return "drink";
+      case "graze":
+      case "eatfruit":
+      case "eatmeat":
+      case "nurse":
+        return "eat";
+      case "flee":
+        return "flee";
+      case "mating":
+      case "tomate":
+        return "mate";
+      case "stalk":
+      case "chase":
+      case "attack":
+      case "lunge":
+      case "chaseoff":
+        return "hunt";
+      case "poop":
+        return "poop";
+      case "search":
+      case "prowl":
+        return "search";
+      default:
+        return "";
+    }
+  }
+  function findHome(sim2, sp, from) {
+    const S = SPECIES[sp], w = sim2.world, rng = sim2.rng;
+    let best = null, bs = -1e9;
+    for (let k = 0; k < 60; k++) {
+      const x = rng.range(4, W - 4), y = rng.range(4, H - 4), i = tileOf(x, y);
+      if (!walkable(w, i) || w.terrain[i] !== T_SOIL) continue;
+      if (S.homeNearWater && w.wdist[i] > 3) continue;
+      if (w.wdist[i] > 40) continue;
+      const c = (y / CH | 0) * CW + (x / CH | 0);
+      let s = S.diet === "grass" ? w.chunkGrass[c] / 30 : S.diet === "fruit" ? w.chunkFruit[c] / 6 : sim2.chunkPrey[c] / 3;
+      if (s > 1.5) s = 1.5;
+      let near = 1e9;
+      for (const g of sim2.groups.values()) {
+        if (g.sp !== sp || g.n === 0) continue;
+        const p = S.solitary ? g.home : { x: g.cx, y: g.cy };
+        near = Math.min(near, Math.hypot(p.x - x, p.y - y));
+      }
+      s += Math.min(near, S.solitary ? 40 : 30) / 14;
+      if (from) s -= Math.hypot(from.x - x, from.y - y) / 45;
+      if (s > bs) {
+        bs = s;
+        best = { x, y };
+      }
+    }
+    return best;
+  }
+  function tendGroups(sim2) {
+    const rng = sim2.rng;
+    for (const g of sim2.groups.values()) {
+      g.n = 0;
+      g.sx = 0;
+      g.sy = 0;
+      g.adults = 0;
+    }
+    for (const a of sim2.animals) {
+      if (!a.alive) continue;
+      let g = sim2.groups.get(a.group);
+      if (!g) {
+        g = newGroup(sim2, a.sp, a.x, a.y);
+        a.group = g.id;
+        g.sx = 0;
+        g.sy = 0;
+        g.adults = 0;
+      }
+      g.n++;
+      g.sx += a.x;
+      g.sy += a.y;
+      if (a.weaned) g.adults++;
+    }
+    sim2.chunkGroups.fill(0);
+    for (const g of [...sim2.groups.values()]) {
+      if (g.n === 0) {
+        sim2.groups.delete(g.id);
+        continue;
+      }
+      g.cx = g.sx / g.n;
+      g.cy = g.sy / g.n;
+      if (g.goal) {
+        g.goalT -= 1;
+        if (g.goalT <= 0 || Math.hypot(g.cx - g.goal.x, g.cy - g.goal.y) < 3.5) g.goal = null;
+      }
+      sim2.chunkGroups[(g.cy / CH | 0) * CW + (g.cx / CH | 0)]++;
+    }
+    if (sim2.tick % 600 !== 0) return;
+    for (const g of [...sim2.groups.values()]) {
+      const S = SPECIES[g.sp];
+      if (S.solitary) {
+        const members = sim2.animals.filter((a) => a.alive && a.group === g.id);
+        let owner = members.find((a) => a.id === g.owner);
+        if (!owner) {
+          owner = members.reduce((m, a) => a.age > m.age ? a : m, members[0]);
+          g.owner = owner.id;
+        }
+        for (const a of members) {
+          if (a === owner || a.age < S.mature) continue;
+          const home = S.aquatic ? null : findHome(sim2, g.sp, a);
+          const ng = newGroup(sim2, g.sp, home ? home.x : a.x, home ? home.y : a.y);
+          ng.owner = a.id;
+          ng.lake = g.lake;
+          a.group = ng.id;
+          ng.n = 1;
+        }
+      } else if (g.adults > S.maxGroup) {
+        const home = findHome(sim2, g.sp, { x: g.cx, y: g.cy });
+        if (!home) continue;
+        const ng = newGroup(sim2, g.sp, g.cx, g.cy);
+        ng.goal = home;
+        ng.goalT = 240;
+        const adults = sim2.animals.filter((a) => a.alive && a.group === g.id && a.weaned);
+        const moving = /* @__PURE__ */ new Set();
+        for (const a of adults) if (rng() < 0.5) moving.add(a.id);
+        for (const a of sim2.animals) if (a.alive && a.group === g.id && (moving.has(a.id) || !a.weaned && moving.has(a.mother))) a.group = ng.id;
+      } else if (g.adults <= 2) {
+        let best = null, bd = 90;
+        for (const o of sim2.groups.values()) {
+          if (o === g || o.sp !== g.sp || o.n === 0 || o.adults + g.adults > S.maxGroup) continue;
+          const d = Math.hypot(o.cx - g.cx, o.cy - g.cy);
+          if (d < bd) {
+            bd = d;
+            best = o;
+          }
+        }
+        if (best) {
+          for (const a of sim2.animals) if (a.alive && a.group === g.id) a.group = best.id;
+          best.adults += g.adults;
+          g.adults = 9;
+        }
+      }
+    }
+  }
+  function stepAnimals(sim2) {
+    const list = sim2.animals;
+    if (sim2.tick % 2 === 0) {
+      const grid = sim2.agrid;
+      for (let c = 0; c < CHN; c++) grid[c].length = 0;
+      sim2.chunkPrey.fill(0);
+      for (let k = 0; k < list.length; k++) {
+        const a = list[k], c = (a.y / CH | 0) * CW + (a.x / CH | 0);
+        grid[c].push(a);
+        if (a.sp === "deer" || a.sp === "capybara" || a.sp === "monkey") sim2.chunkPrey[c]++;
+      }
+    }
+    if (sim2.tick % 10 === 0) tendGroups(sim2);
+    const n = list.length;
+    for (let k = 0; k < n; k++) {
+      const a = list[k];
+      if (a.alive) tickAnimal(sim2, a);
+    }
+    let dead = false;
+    for (let k = 0; k < list.length; k++) if (!list[k].alive) {
+      dead = true;
+      break;
+    }
+    if (dead) {
+      let j = 0;
+      for (let k = 0; k < list.length; k++) {
+        const a = list[k];
+        if (a.alive) list[j++] = a;
+        else sim2.byId.delete(a.id);
+      }
+      list.length = j;
+    }
+  }
+
+  // island/src/core/player.js
+  var clamp4 = (v, a, b) => v < a ? a : v > b ? b : v;
+  var ITEMS = ["stick", "stone", "fiber", "wood", "fruit", "berry", "meat", "cooked", "seed", "axe", "spear", "torch", "campfire", "shelter", "fence"];
+  var ITEM_NAMES = {
+    stick: "Stick",
+    stone: "Stone",
+    fiber: "Fiber",
+    wood: "Wood",
+    fruit: "Fruit",
+    berry: "Berries",
+    meat: "Raw meat",
+    cooked: "Cooked meat",
+    seed: "Seed",
+    axe: "Stone axe",
+    spear: "Spear",
+    torch: "Torch",
+    campfire: "Campfire",
+    shelter: "Shelter",
+    fence: "Fence"
+  };
+  function makePlayer(sim2, x, y) {
+    const inv = {};
+    for (const k of ITEMS) inv[k] = 0;
+    return {
+      x,
+      y,
+      px: x,
+      py: y,
+      dir: 1,
+      fx: 0,
+      fy: 1,
+      mx: 0,
+      my: 0,
+      moving: false,
+      hp: PLAYER.hp,
+      hunger: 0.25,
+      thirst: 0.25,
+      energy: 1,
+      alive: true,
+      hidden: false,
+      sleeping: false,
+      sleepUntil: 0,
+      tool: null,
+      inv,
+      busy: null,
+      cd: 0,
+      swing: 0,
+      home: null,
+      start: { x, y },
+      deaths: 0,
+      respawn: 0,
+      lastHurt: "",
+      hurtFlash: 0,
+      msg: "",
+      msgT: 0
+    };
+  }
+  function say(sim2, text) {
+    const p = sim2.player;
+    p.msg = text;
+    p.msgT = 2.6;
+  }
+  function mark(sim2, key, n = 1) {
+    const d = sim2.today;
+    d[key] = (d[key] || 0) + n;
+  }
+  function frontTile(sim2) {
+    const p = sim2.player;
+    const x = Math.floor(p.x + p.fx * 0.9), y = Math.floor(p.y + p.fy * 0.9);
+    return inMap(x, y) ? y * W + x : tileOf(p.x, p.y);
+  }
+  function structAt(sim2, i) {
+    for (const s of sim2.structs) if (s.i === i) return s;
+    return null;
+  }
+  function findTarget(sim2) {
+    const p = sim2.player, w = sim2.world;
+    if (!p.alive || p.sleeping) return null;
+    for (const d of sim2.drops) {
+      if (d.kind === "carcass" && d.meat > 0.2 && Math.hypot(d.x - p.x, d.y - p.y) < 1.3) return { type: "butcher", label: "Take meat", ref: d, x: d.x, y: d.y };
+    }
+    let prey = null, pd = p.tool === "spear" ? 2.1 : 1.4;
+    forNear(sim2, p.x, p.y, 3, (a) => {
+      if (!a.alive || a.air) return;
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      if (d < pd && (p.tool === "spear" || p.tool === "axe" || a.state === "attack" || a.state === "chase")) {
+        pd = d;
+        prey = a;
+      }
+    });
+    if (prey) return { type: "attack", label: "Attack", ref: prey, x: prey.x, y: prey.y };
+    const here = tileOf(p.x, p.y), front = frontTile(sim2);
+    const cand = [front, here];
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = (p.x | 0) + ax, y = (p.y | 0) + ay;
+      if (inMap(x, y)) cand.push(y * W + x);
+    }
+    for (const i of cand) {
+      const s = structAt(sim2, i);
+      if (!s) continue;
+      if (s.kind === "campfire") {
+        if (p.inv.meat > 0 && s.fuel > 0) return { type: "cook", label: "Cook meat", ref: s, x: s.x, y: s.y };
+        if (p.inv.stick > 0 || p.inv.wood > 0) return { type: "fuel", label: s.fuel > 0 ? "Add fuel" : "Relight", ref: s, x: s.x, y: s.y };
+      }
+      if (s.kind === "shelter") return { type: "sleep", label: "Sleep", ref: s, x: s.x, y: s.y };
+      if (s.kind === "fence" && i === front) return { type: "unfence", label: "Remove fence", ref: s, x: s.x, y: s.y };
+    }
+    for (const i of cand) {
+      const id = w.thingAt[i];
+      if (id < 0) continue;
+      const t = w.things[id];
+      if (t.kind === K_TREE) {
+        if (p.tool === "axe") return { type: "chop", label: "Chop tree", ref: t, x: t.x, y: t.y };
+        if (isMature(t) && t.fruit + t.fallen > 0) return { type: "pick", label: "Pick fruit", ref: t, x: t.x, y: t.y };
+      } else if (t.kind === K_BUSH) {
+        if (p.tool === "axe") return { type: "chop", label: "Cut bush", ref: t, x: t.x, y: t.y };
+        if (isMature(t) && t.fruit > 0) return { type: "pick", label: "Pick berries", ref: t, x: t.x, y: t.y };
+        if (t.sticks >= 1) return { type: "sticks", label: "Break sticks", ref: t, x: t.x, y: t.y };
+      } else if (t.kind === K_BOULDER) {
+        if (p.tool === "axe") return { type: "mine", label: "Break rock", ref: t, x: t.x, y: t.y };
+      } else if (t.kind === K_STONE) return { type: "stone", label: "Pick up stone", ref: t, x: t.x, y: t.y };
+    }
+    if (p.tool === "torch") return { type: "ignite", label: "Set fire", i: front, x: front % W + 0.5, y: (front / W | 0) + 0.5 };
+    if (w.wdist[here] === 0 && p.thirst > 0.03) return { type: "drink", label: "Drink", x: p.x, y: p.y };
+    for (const i of [front, here]) {
+      if (w.grass[i] > 0.45 && w.wat[i] === 0) return { type: "grass", label: "Cut grass", i, x: i % W + 0.5, y: (i / W | 0) + 0.5 };
+    }
+    for (const i of cand) {
+      const id = w.thingAt[i];
+      if (id < 0) continue;
+      const t = w.things[id];
+      if (t.kind === K_TREE || t.kind === K_BOULDER) return { type: "none", label: "Needs an axe", ref: t, x: t.x, y: t.y };
+    }
+    return null;
+  }
+  var TIME = { pick: 0.45, sticks: 0.9, chop: 0.6, mine: 0.7, stone: 0.3, grass: 0.6, drink: 1, butcher: 0.9, cook: 1.4, fuel: 0.4, ignite: 0.5, unfence: 0.6 };
+  function act(sim2) {
+    const p = sim2.player;
+    if (!p.alive || p.sleeping || p.busy) return false;
+    const t = findTarget(sim2);
+    if (!t || t.type === "none") return false;
+    if (t.type === "attack") return attack(sim2, t.ref);
+    if (t.type === "sleep") return sleep(sim2);
+    if (t.x !== void 0 && Math.abs(t.x - p.x) > 0.2) p.dir = t.x < p.x ? -1 : 1;
+    p.busy = { type: t.type, t: TIME[t.type], total: TIME[t.type], ref: t.ref, i: t.i, label: t.label };
+    return true;
+  }
+  function attack(sim2, a) {
+    const p = sim2.player;
+    if (p.cd > 0) return false;
+    p.cd = 0.55;
+    p.swing = 0.25;
+    if (Math.abs(a.x - p.x) > 0.1) p.dir = a.x < p.x ? -1 : 1;
+    const dmg = p.tool === "spear" ? 22 : p.tool === "axe" ? 13 : 5;
+    const sp = a.sp;
+    hurtAnimal(sim2, a, dmg, "player");
+    if (!a.alive) {
+      mark(sim2, "kill_" + sp);
+      say(sim2, "You killed a " + SPECIES[sp].name.toLowerCase());
+    }
+    return true;
+  }
+  function throwSpear(sim2, x, y) {
+    const p = sim2.player;
+    if (!p.alive || p.sleeping || p.tool !== "spear" || p.inv.spear < 1 || p.cd > 0) return false;
+    const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d > 8) {
+      say(sim2, "Too far to throw");
+      return false;
+    }
+    p.inv.spear--;
+    if (p.inv.spear < 1) p.tool = null;
+    p.cd = 0.6;
+    p.swing = 0.25;
+    p.dir = dx < 0 ? -1 : 1;
+    p.busy = null;
+    sim2.shots.push({ x: p.x, y: p.y, vx: dx / d * 15, vy: dy / d * 15, left: Math.min(8, d + 1.5) });
+    return true;
+  }
+  function finish(sim2, b) {
+    const p = sim2.player, w = sim2.world, inv = p.inv, t = b.ref;
+    switch (b.type) {
+      case "pick":
+        if (!t.alive || t.fruit + t.fallen <= 0) break;
+        if (t.fallen > 0) t.fallen--;
+        else t.fruit--;
+        if (t.kind === K_TREE) {
+          inv.fruit++;
+          mark(sim2, "fruitTaken");
+        } else {
+          inv.berry++;
+          mark(sim2, "berriesTaken");
+        }
+        break;
+      case "sticks":
+        if (!t.alive || t.sticks < 1) break;
+        t.sticks -= 1;
+        inv.stick++;
+        break;
+      case "chop":
+        if (!t.alive) break;
+        p.swing = 0.25;
+        if (--t.hits > 0) break;
+        if (t.kind === K_TREE) {
+          const big = isMature(t);
+          inv.wood += big ? PLANT.tree.wood : 0;
+          inv.stick += big ? 2 : 1;
+          inv.fruit += t.fruit + t.fallen;
+          mark(sim2, "treesCut");
+          sim2.count.plantDeaths.cut++;
+          say(sim2, big ? "Tree down. Its fruit is gone with it" : "Sapling cut");
+        } else {
+          inv.stick += 2;
+          inv.fiber += 1;
+          inv.berry += t.fruit;
+          mark(sim2, "bushesCut");
+          sim2.count.plantDeaths.cut++;
+        }
+        removeThing(w, t);
+        break;
+      case "mine":
+        if (!t.alive) break;
+        p.swing = 0.25;
+        inv.stone++;
+        if (--t.hits <= 0) removeThing(w, t);
+        break;
+      case "stone":
+        if (t.alive) {
+          inv.stone++;
+          removeThing(w, t);
+        }
+        break;
+      case "grass":
+        if (w.grass[b.i] > 0.3) {
+          w.grass[b.i] = Math.max(GRASS.floor, w.grass[b.i] - 0.6);
+          inv.fiber++;
+          mark(sim2, "grassCut");
+        }
+        break;
+      case "drink":
+        p.thirst = Math.max(0, p.thirst - 0.34);
+        break;
+      case "butcher": {
+        if (t.meat <= 0) break;
+        const n = Math.min(2, Math.ceil(t.meat));
+        t.meat -= n;
+        inv.meat += n;
+        if (t.meat <= 0.2) t.ttl = 0;
+        break;
+      }
+      case "cook":
+        if (inv.meat > 0 && t.fuel > 0) {
+          inv.meat--;
+          inv.cooked++;
+        }
+        break;
+      case "fuel":
+        if (inv.stick > 0) {
+          inv.stick--;
+          t.fuel = Math.min(2, t.fuel + 0.35);
+        } else if (inv.wood > 0) {
+          inv.wood--;
+          t.fuel = Math.min(2, t.fuel + 0.8);
+        }
+        sim2.heatDirty = true;
+        break;
+      case "ignite":
+        if (inv.torch < 1) break;
+        if (ignite(w, b.i, true)) {
+          inv.torch--;
+          if (inv.torch < 1) p.tool = null;
+          mark(sim2, "firesSet");
+          say(sim2, "Fire. Dry ground will carry it");
+        } else say(sim2, "It will not burn");
+        break;
+      case "unfence": {
+        const k = sim2.structs.indexOf(t);
+        if (k >= 0) {
+          sim2.structs.splice(k, 1);
+          w.wall[t.i] = 0;
+          w.waterDirty = true;
+          inv.fence++;
+        }
+        break;
+      }
+    }
+  }
+  function craft(sim2, key) {
+    const p = sim2.player, r = RECIPES[key];
+    if (!r || !p.alive || p.sleeping) return false;
+    for (const k in r.needs) if (p.inv[k] < r.needs[k]) {
+      say(sim2, "Not enough " + ITEM_NAMES[k].toLowerCase());
+      return false;
+    }
+    for (const k in r.needs) p.inv[k] -= r.needs[k];
+    p.inv[key]++;
+    if (r.makes === "tool" && !p.tool) p.tool = key;
+    say(sim2, "Made: " + r.name);
+    return true;
+  }
+  function canCraft(sim2, key) {
+    const r = RECIPES[key], inv = sim2.player.inv;
+    for (const k in r.needs) if (inv[k] < r.needs[k]) return false;
+    return true;
+  }
+  function useItem(sim2, key) {
+    const p = sim2.player, inv = p.inv, w = sim2.world;
+    if (!p.alive || p.sleeping || inv[key] < 1) return false;
+    const food = PLAYER.food[key];
+    if (food) {
+      inv[key]--;
+      p.hunger = Math.max(0, p.hunger - food[0]);
+      p.thirst = Math.max(0, p.thirst - food[1]);
+      if (key === "fruit" && sim2.rng() < 0.6) {
+        inv.seed++;
+        say(sim2, "You kept the seed");
+      }
+      if (key === "meat" && sim2.rng() < 0.25) {
+        p.hp -= 8;
+        say(sim2, "Raw meat made you sick");
+      }
+      return true;
+    }
+    if (key === "axe" || key === "spear" || key === "torch") {
+      p.tool = p.tool === key ? null : key;
+      return true;
+    }
+    const i = frontTile(sim2);
+    if (key === "seed") {
+      if (w.terrain[i] !== T_SOIL || w.wat[i] || w.thingAt[i] >= 0 || structAt(sim2, i)) {
+        say(sim2, "A seed needs open soil");
+        return false;
+      }
+      if (w.moist[i] < PLANT.tree.sproutAt) {
+        say(sim2, "Too dry here for a tree");
+        return false;
+      }
+      const t = dropSeed(sim2, "tree", i, "player");
+      if (!t) {
+        say(sim2, "Too crowded: trees need light");
+        return false;
+      }
+      inv.seed--;
+      mark(sim2, "planted");
+      say(sim2, "Planted. It fruits in about 3 days if it has water");
+      return true;
+    }
+    if (key === "campfire" || key === "shelter" || key === "fence") {
+      if (!walkable(w, i) || w.wat[i] || w.thingAt[i] >= 0 || structAt(sim2, i) || i === tileOf(p.x, p.y) || w.terrain[i] !== T_SOIL && w.terrain[i] !== T_SAND) {
+        say(sim2, "No room to build there");
+        return false;
+      }
+      inv[key]--;
+      const s = { kind: key, i, x: i % W + 0.5, y: (i / W | 0) + 0.5, fuel: key === "campfire" ? 1 : 0 };
+      sim2.structs.push(s);
+      if (key === "fence") {
+        w.wall[i] = 1;
+        w.waterDirty = true;
+        mark(sim2, "fences");
+      }
+      if (key === "campfire") {
+        sim2.heatDirty = true;
+        w.grass[i] = 0;
+      }
+      if (key === "shelter") {
+        p.home = { x: p.x, y: p.y };
+        say(sim2, "Shelter built. You will wake here");
+      }
+      return true;
+    }
+    return false;
+  }
+  function sleep(sim2) {
+    const p = sim2.player;
+    if (!p.alive || p.sleeping) return false;
+    if (p.hunger > 0.9 || p.thirst > 0.9) {
+      say(sim2, "Too hungry or thirsty to sleep");
+      return false;
+    }
+    p.sleeping = true;
+    p.busy = null;
+    p.mx = 0;
+    p.my = 0;
+    p.hidden = sim2.structs.some((s) => s.kind === "shelter" && Math.hypot(s.x - p.x, s.y - p.y) < 1.8);
+    const dayStart = Math.floor(sim2.time / DAY) * DAY, six = dayStart + 6 / 24 * DAY;
+    p.sleepUntil = sim2.time < six - 5 ? six : six + DAY;
+    return true;
+  }
+  function wake(sim2, why) {
+    const p = sim2.player;
+    if (!p.sleeping) return;
+    p.sleeping = false;
+    p.hidden = false;
+    if (why) say(sim2, why);
+  }
+  function hurtPlayer(sim2, dmg, by) {
+    const p = sim2.player;
+    if (!p.alive) return;
+    if (p.sleeping) wake(sim2, "Something attacks you");
+    p.hp -= dmg;
+    p.lastHurt = by;
+    p.hurtFlash = 0.3;
+    p.busy = null;
+    if (p.hp <= 0) {
+      p.alive = false;
+      p.hp = 0;
+      p.deaths++;
+      p.respawn = 4;
+      p.busy = null;
+      p.sleeping = false;
+      const names = { hunger: "hunger", thirst: "thirst", fire: "fire", leopard: "a leopard", crocodile: "a crocodile" };
+      p.diedOf = names[by] || by;
+      sim2.events.push({ day: sim2.day, hour: sim2.hour, kind: "playerDeath", sp: "player", x: p.x, y: p.y, extra: by });
+      mark(sim2, "deaths");
+    }
+  }
+  function stepPlayer(sim2) {
+    const p = sim2.player, w = sim2.world, dd = DT / DAY;
+    p.px = p.x;
+    p.py = p.y;
+    if (p.msgT > 0) p.msgT -= DT / Math.max(1, sim2.speed);
+    if (p.hurtFlash > 0) p.hurtFlash -= DT;
+    if (!p.alive) {
+      p.respawn -= DT;
+      if (p.respawn <= 0) {
+        const at = p.home || p.start;
+        p.x = at.x;
+        p.y = at.y;
+        p.px = p.x;
+        p.py = p.y;
+        p.alive = true;
+        p.hp = 70;
+        p.hunger = 0.4;
+        p.thirst = 0.4;
+        p.energy = 0.8;
+        p.hidden = false;
+      }
+      return;
+    }
+    const slow = p.sleeping ? 0.5 : 1;
+    p.hunger = Math.min(1, p.hunger + PLAYER.hungerPerDay * dd * slow);
+    p.thirst = Math.min(1, p.thirst + PLAYER.thirstPerDay * dd * slow);
+    p.energy = p.sleeping ? Math.min(1, p.energy + PLAYER.sleepGain * dd) : Math.max(0, p.energy - PLAYER.awakeDrain * dd);
+    const i = tileOf(p.x, p.y);
+    if (p.hunger >= 1) hurtPlayer(sim2, PLAYER.hp * dd / PLAYER.starveDays, "hunger");
+    if (p.thirst >= 1) hurtPlayer(sim2, PLAYER.hp * dd / 0.6, "thirst");
+    if (w.fire[i] > 0) hurtPlayer(sim2, 22 * DT, "fire");
+    if (!p.alive) return;
+    if (p.hunger < 0.7 && p.thirst < 0.7 && p.hp < PLAYER.hp) p.hp = Math.min(PLAYER.hp, p.hp + PLAYER.hp * dd * (p.sleeping ? 1.2 : 0.5));
+    if (p.cd > 0) p.cd -= DT;
+    if (p.swing > 0) p.swing -= DT;
+    if (p.sleeping) {
+      if (sim2.time >= p.sleepUntil) wake(sim2, "Morning");
+      else if (p.hunger > 0.92) wake(sim2, "Hunger wakes you");
+      else if (p.thirst > 0.92) wake(sim2, "Thirst wakes you");
+      return;
+    }
+    const m = Math.hypot(p.mx, p.my);
+    p.moving = m > 0.15;
+    if (p.moving) {
+      p.busy = null;
+      p.fx = p.mx / m;
+      p.fy = p.my / m;
+      if (Math.abs(p.fx) > 0.2) p.dir = p.fx < 0 ? -1 : 1;
+      const sp = PLAYER.speed * DT * Math.min(1, m) * (p.energy < 0.08 ? 0.65 : 1) * (w.wat[i] === 1 ? 0.75 : 1);
+      const nx = p.x + p.fx * sp, ny = p.y + p.fy * sp;
+      if (walkableXY(w, nx, p.y)) p.x = nx;
+      if (walkableXY(w, p.x, ny)) p.y = ny;
+      p.x = clamp4(p.x, 1, W - 1);
+      p.y = clamp4(p.y, 1, H - 1);
+      for (let k = sim2.drops.length - 1; k >= 0; k--) {
+        const d = sim2.drops[k];
+        if (d.kind === "spear" && Math.hypot(d.x - p.x, d.y - p.y) < 0.9) {
+          p.inv.spear++;
+          if (!p.tool) p.tool = "spear";
+          sim2.drops.splice(k, 1);
+        }
+      }
+    } else if (p.busy) {
+      p.busy.t -= DT;
+      if (p.busy.t <= 0) {
+        const b = p.busy;
+        p.busy = null;
+        finish(sim2, b);
+        if (p.auto) act(sim2);
+      }
+    }
+  }
+  function stepShots(sim2) {
+    for (let k = sim2.shots.length - 1; k >= 0; k--) {
+      const s = sim2.shots[k];
+      s.x += s.vx * DT;
+      s.y += s.vy * DT;
+      s.left -= 15 * DT;
+      let hit = null;
+      forNear(sim2, s.x, s.y, 2, (a) => {
+        if (a.alive && !hit && Math.hypot(a.x - s.x, a.y - s.y) < 0.75) hit = a;
+      });
+      if (hit) {
+        const sp = hit.sp;
+        hurtAnimal(sim2, hit, 34, "player");
+        if (!hit.alive) {
+          mark(sim2, "kill_" + sp);
+          say(sim2, "You killed a " + SPECIES[sp].name.toLowerCase());
+        }
+      }
+      if (hit || s.left <= 0 || !inMap(s.x, s.y)) {
+        sim2.drops.push({ id: sim2.nextId++, kind: "spear", x: clamp4(s.x, 1, W - 1), y: clamp4(s.y, 1, H - 1), ttl: 1e9 });
+        sim2.shots.splice(k, 1);
+      }
+    }
+  }
+
+  // island/src/core/sim.js
+  function lightAt(h) {
+    if (h < 5 || h >= 20) return 0;
+    if (h < 7) return (h - 5) / 2;
+    if (h < 18) return 1;
+    return (20 - h) / 2;
+  }
+  function emptyCount() {
+    const c = { births: {}, deaths: {}, seeded: { tree: 0, bush: 0, grass: 0 }, plantDeaths: { age: 0, drought: 0, fire: 0, cut: 0 }, hunts: { tries: 0, kills: 0 }, matings: 0, poops: 0 };
+    for (const k of SPECIES_KEYS) {
+      c.births[k] = 0;
+      c.deaths[k] = {};
+    }
+    return c;
+  }
+  function createSim(seed = 1, opts = {}) {
+    const rng = makeRng(seed);
+    const sim2 = {
+      seed,
+      rng,
+      tick: 0,
+      time: START_HOUR / 24 * DAY,
+      day: 1,
+      hour: START_HOUR,
+      light: 1,
+      speed: 1,
+      world: null,
+      animals: [],
+      byId: /* @__PURE__ */ new Map(),
+      groups: /* @__PURE__ */ new Map(),
+      nextId: 1,
+      nextGroup: 1,
+      agrid: [],
+      chunkPrey: new Float32Array(CHN),
+      chunkGroups: new Float32Array(CHN),
+      pop: {},
+      drops: [],
+      structs: [],
+      shots: [],
+      events: [],
+      history: [],
+      heatDirty: false,
+      count: emptyCount(),
+      total: emptyCount(),
+      today: {},
+      weather: { rain: 0, raining: false, power: 0, until: 0, next: 0, force: null },
+      player: null
+    };
+    for (let c = 0; c < CHN; c++) sim2.agrid.push([]);
+    for (const k of SPECIES_KEYS) sim2.pop[k] = 0;
+    sim2.world = makeWorld(seed, rng);
+    sim2.weather.next = sim2.time + rng.exp(WEATHER.dryMean) * DAY * 0.5;
+    sim2.hurtPlayer = (dmg, by) => hurtPlayer(sim2, dmg, by);
+    let sx = W / 2, sy = H / 2;
+    outer: for (let y = H - 3; y > H / 2; y--) for (let off = 0; off < 30; off++) for (const s of [1, -1]) {
+      const x = W / 2 + off * s | 0;
+      if (walkable(sim2.world, y * W + x) && walkable(sim2.world, (y - 2) * W + x)) {
+        sx = x + 0.5;
+        sy = y - 1.5;
+        break outer;
+      }
+    }
+    sim2.player = makePlayer(sim2, sx, sy);
+    if (opts.noPlayer) {
+      sim2.player.hidden = true;
+      sim2.player.ghost = true;
+    }
+    placeFounders(sim2);
+    sim2.history.push(snapshot(sim2));
+    return sim2;
+  }
+  function placeFounders(sim2) {
+    const w = sim2.world, rng = sim2.rng;
+    let taken = [];
+    const farFromAll = (x, y, d) => taken.every((t) => Math.hypot(t.x - x, t.y - y) >= d);
+    const place = (sp, test, apart) => {
+      const S = SPECIES[sp];
+      if (S.solitary) taken = [];
+      for (let n = 0; n < S.founders; n++) {
+        let spot = null;
+        for (let k = 0; k < 400 && !spot; k++) {
+          const x = rng.range(5, W - 5), y = rng.range(5, H - 5), i = tileOf(x, y);
+          if (!walkable(w, i) || w.terrain[i] !== T_SOIL || w.wdist[i] > 30) continue;
+          if (Math.hypot(x - sim2.player.x, y - sim2.player.y) < 14) continue;
+          if (!test(x, y, i) || !farFromAll(x, y, k < 250 ? apart : apart * 0.6)) continue;
+          spot = { x, y };
+        }
+        if (!spot) continue;
+        taken.push(spot);
+        const g = newGroup(sim2, sp, spot.x, spot.y);
+        const size = rng.between(S.group[0], S.group[1]);
+        for (let m = 0; m < size; m++) {
+          let x = spot.x, y = spot.y;
+          for (let k = 0; k < 10; k++) {
+            const tx = spot.x + rng.range(-2.5, 2.5), ty = spot.y + rng.range(-2.5, 2.5);
+            if (walkable(w, tileOf(tx, ty))) {
+              x = tx;
+              y = ty;
+              break;
+            }
+          }
+          const sex = S.solitary ? n % 2 ? "m" : "f" : m === 0 ? "m" : m === 1 ? "f" : void 0;
+          const a = addAnimal(sim2, sp, x, y, { group: g.id, founder: true, sex, age: rng.range(S.mature, S.life * (S.solitary ? 0.4 : 0.55)), mateCd: S.solitary ? rng.range(0, 0.5) : void 0 });
+          if (S.solitary) g.owner = a.id;
+          if (a.sex === "f" && !S.solitary && rng() < 0.3) a.preg = rng.range(0.3, 1) * S.gest;
+        }
+      }
+    };
+    const chunk = (x, y) => (y / CH | 0) * CW + (x / CH | 0);
+    place("capybara", (x, y, i) => w.wdist[i] <= 3 && w.chunkGrass[chunk(x, y)] > 18, 16);
+    place("deer", (x, y, i) => w.wdist[i] > 2 && w.chunkGrass[chunk(x, y)] > 18, 15);
+    place("monkey", (x, y) => w.chunkFruit[chunk(x, y)] > 5, 16);
+    place("hornbill", (x, y) => w.chunkFruit[chunk(x, y)] > 3, 14);
+    place("leopard", () => true, 30);
+    const lakes = [...w.lakes].sort((a, b) => b.tiles.length - a.tiles.length).slice(0, 3);
+    for (const L of lakes) {
+      for (let n = 0; n < SPECIES.crocodile.founders; n++) {
+        const g = newGroup(sim2, "crocodile", L.x, L.y);
+        g.lake = L.id;
+        let t = L.tiles[0];
+        for (const c of L.tiles) if (w.lakeDepth[c] > w.lakeDepth[t]) t = c;
+        const a = addAnimal(sim2, "crocodile", t % W + 0.5, (t / W | 0) + 0.5, { group: g.id, founder: true, sex: n % 2 ? "m" : "f", age: rng.range(6, 24), hunger: rng.range(0.1, 0.5) });
+        g.owner = a.id;
+      }
+    }
+  }
+  function stepWeather(sim2) {
+    const wz = sim2.weather, rng = sim2.rng;
+    const season = 1 + WEATHER.seasonSwing * Math.sin(2 * Math.PI * sim2.time / DAY / WEATHER.seasonDays);
+    wz.season = season;
+    if (wz.raining) {
+      if (sim2.time >= wz.until) {
+        wz.raining = false;
+        wz.next = sim2.time + Math.min(WEATHER.dryMax, rng.exp(WEATHER.dryMean / season)) * DAY;
+      }
+    } else if (sim2.time >= wz.next) {
+      wz.raining = true;
+      wz.power = rng.range(0.45, 1);
+      wz.until = sim2.time + Math.min(0.6, Math.max(0.08, rng.exp(WEATHER.rainMean * season))) * DAY;
+    }
+    const target = wz.force !== null ? wz.force : wz.raining ? wz.power : 0;
+    wz.rain += (target - wz.rain) * 0.2;
+    if (wz.rain < 0.01) wz.rain = 0;
+  }
+  function refreshHeat(sim2) {
+    const w = sim2.world;
+    w.heat.fill(0);
+    for (const s of sim2.structs) {
+      if (s.kind !== "campfire" || s.fuel <= 0) continue;
+      const x0 = s.x | 0, y0 = s.y | 0;
+      for (let ay = -4; ay <= 4; ay++) for (let ax = -4; ax <= 4; ax++) {
+        if (ax * ax + ay * ay > 18 || !inMap(x0 + ax, y0 + ay)) continue;
+        w.heat[(y0 + ay) * W + x0 + ax] = 1;
+      }
+    }
+    sim2.heatDirty = false;
+  }
+  function snapshot(sim2) {
+    const w = sim2.world;
+    let m = 0, g = 0, n = 0;
+    for (let k = 0; k < w.order.length; k++) {
+      const i = w.order[k];
+      if (w.cap[i] >= 1 && w.wat[i] === 0) {
+        m += w.moist[i];
+        g += w.grass[i];
+        n++;
+      }
+    }
+    let fruit = 0, mature = 0;
+    for (const t of w.things) if (t && t.alive && (t.kind === K_TREE || t.kind === K_BUSH)) {
+      fruit += t.fruit + t.fallen;
+      if (t.kind === K_TREE && t.grown >= PLANT.tree.mature) mature++;
+    }
+    const c = sim2.count;
+    const snap = {
+      day: sim2.day,
+      pop: { ...sim2.pop },
+      grass: g / n,
+      moist: m / n,
+      fruit,
+      trees: w.thingCount[K_TREE],
+      fruiting: mature,
+      bushes: w.thingCount[K_BUSH],
+      water: w.waterTiles,
+      rainDay: sim2.rainToday || 0,
+      burned: w.burnedTotal,
+      births: { ...c.births },
+      deaths: JSON.parse(JSON.stringify(c.deaths)),
+      seeded: { ...c.seeded },
+      plantDeaths: { ...c.plantDeaths },
+      hunts: { ...c.hunts },
+      you: { ...sim2.today }
+    };
+    return snap;
+  }
+  function endOfDay(sim2) {
+    sim2.history.push(snapshot(sim2));
+    const c = sim2.count, t = sim2.total;
+    for (const k of SPECIES_KEYS) {
+      t.births[k] += c.births[k];
+      for (const cause in c.deaths[k]) t.deaths[k][cause] = (t.deaths[k][cause] || 0) + c.deaths[k][cause];
+    }
+    for (const k in c.seeded) t.seeded[k] += c.seeded[k];
+    for (const k in c.plantDeaths) t.plantDeaths[k] += c.plantDeaths[k];
+    t.hunts.tries += c.hunts.tries;
+    t.hunts.kills += c.hunts.kills;
+    t.matings += c.matings;
+    t.poops += c.poops;
+    sim2.count = emptyCount();
+    sim2.today = {};
+    sim2.rainToday = 0;
+  }
+  var WATER_TICKS = Math.round(WATER.step / DT);
+  var GRASS_PER_TICK = Math.ceil(N / (GRASS.step / DT));
+  var FIRE_TICKS = Math.round(FIRE.step / DT);
+  var PLANT_TICKS = PLANT.step / DT;
+  function step(sim2) {
+    const w = sim2.world;
+    sim2.tick++;
+    sim2.time += DT;
+    const dayNow = Math.floor(sim2.time / DAY) + 1;
+    sim2.hour = sim2.time % DAY / DAY * 24;
+    sim2.light = lightAt(sim2.hour);
+    if (dayNow !== sim2.day) {
+      endOfDay(sim2);
+      sim2.day = dayNow;
+    }
+    if (sim2.tick % 10 === 0) {
+      stepWeather(sim2);
+      sim2.rainToday = (sim2.rainToday || 0) + sim2.weather.rain / DAY;
+    }
+    if (sim2.tick % WATER_TICKS === 0) {
+      stepWater(w, sim2.weather.rain, sim2.light, WATER.step / DAY);
+      if (w.waterDirty && sim2.tick % (WATER_TICKS * 2) === 0) refreshWaterPaths(w);
+    }
+    stepGrass(w, sim2.rng, GRASS_PER_TICK);
+    stepPlants(sim2, Math.ceil(w.things.length / PLANT_TICKS));
+    if (w.burning.length && sim2.tick % FIRE_TICKS === 0) stepFire(w, sim2.rng, sim2.weather.rain, () => {
+      sim2.count.plantDeaths.fire++;
+    });
+    if (sim2.tick % 30 === 0) refreshChunks(w);
+    if (sim2.heatDirty) refreshHeat(sim2);
+    stepAnimals(sim2);
+    if (!sim2.player.ghost) stepPlayer(sim2);
+    if (sim2.shots.length) stepShots(sim2);
+    if (sim2.tick % 10 === 0) {
+      const drops = sim2.drops;
+      for (let k = drops.length - 1; k >= 0; k--) {
+        const d = drops[k];
+        d.ttl -= 1;
+        if (d.ttl <= 0 || d.kind === "carcass" && d.meat <= 0.05) {
+          drops[k] = drops[drops.length - 1];
+          drops.pop();
+        }
+      }
+      for (const s of sim2.structs) if (s.kind === "campfire" && s.fuel > 0) {
+        s.fuel -= 1 / DAY;
+        if (s.fuel <= 0) {
+          s.fuel = 0;
+          sim2.heatDirty = true;
+        }
+      }
+    }
+  }
+
+  // island/src/app/sprites.js
+  var cache = /* @__PURE__ */ new Map();
+  function canvas(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+  function art(rows, pal) {
+    const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+    const c = canvas(w, h), g = c.getContext("2d");
+    for (let y = 0; y < h; y++) for (let x = 0; x < rows[y].length; x++) {
+      const ch = rows[y][x];
+      if (ch === "." || ch === " ") continue;
+      g.fillStyle = pal[ch] || "#f0f";
+      g.fillRect(x, y, 1, 1);
+    }
+    return c;
+  }
+  function flip(src) {
+    const c = canvas(src.width, src.height), g = c.getContext("2d");
+    g.translate(src.width, 0);
+    g.scale(-1, 1);
+    g.drawImage(src, 0, 0);
+    return c;
+  }
+  function scaled(src, f) {
+    const c = canvas(Math.max(3, Math.round(src.width * f)), Math.max(3, Math.round(src.height * f))), g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  var K = "#231a16";
+  var ANIMALS = {
+    capybara: {
+      pal: { b: "#a06e3c", l: "#c08f55", d: "#5c3a20", e: K, n: "#3a2416" },
+      stand: [
+        "..............",
+        ".........d..d.",
+        "...lllllbbbbbb",
+        "..llllbbbbbebb",
+        ".bbbbbbbbbbbbn",
+        ".bbbbbbbbbbbbn",
+        ".bbbbbbbbbbbb.",
+        "..bbbbbbbbbb..",
+        "..d.d....d.d..",
+        "..d.d....d.d.."
+      ],
+      walk: [
+        "..............",
+        ".........d..d.",
+        "...lllllbbbbbb",
+        "..llllbbbbbebb",
+        ".bbbbbbbbbbbbn",
+        ".bbbbbbbbbbbbn",
+        ".bbbbbbbbbbbb.",
+        "..bbbbbbbbbb..",
+        ".d...d..d...d.",
+        "d.....d.d....d"
+      ],
+      eat: [
+        "..............",
+        "..............",
+        "...lllllbb....",
+        "..llllbbbbbd.d",
+        ".bbbbbbbbbbbbb",
+        ".bbbbbbbbbbbeb",
+        ".bbbbbbbbbbbbb",
+        "..bbbbbbbbbbbn",
+        "..d.d....d.dnn",
+        "..d.d....d.d.."
+      ],
+      sleep: [
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        ".........d..d.",
+        "...lllllbbbbbb",
+        "..llllbbbbbkbb",
+        ".bbbbbbbbbbbbn",
+        ".bbbbbbbbbbbbb",
+        "..dbbbbbbbbdd."
+      ]
+    },
+    deer: {
+      pal: { t: "#c49a62", l: "#e8d2a6", d: "#6b4a2c", e: K, w: "#f4ecd8", n: K },
+      stand: [
+        "..........d.d.",
+        "..........tt..",
+        ".........ttet.",
+        ".........tttn.",
+        ".........tt...",
+        ".wtttttttttt..",
+        ".tttttttttt...",
+        ".tttttttttt...",
+        ".ttllllllt....",
+        "..t.t...t.t...",
+        "..t.t...t.t...",
+        "..t.t...t.t...",
+        "..d.d...d.d..."
+      ],
+      walk: [
+        "..........d.d.",
+        "..........tt..",
+        ".........ttet.",
+        ".........tttn.",
+        ".........tt...",
+        ".wtttttttttt..",
+        ".tttttttttt...",
+        ".tttttttttt...",
+        ".ttllllllt....",
+        "..t..t..t..t..",
+        ".t...t...t.t..",
+        ".t....t..t..t.",
+        ".d....d..d..d."
+      ],
+      eat: [
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        ".wttttttttt...",
+        ".ttttttttttt..",
+        ".tttttttttttt.",
+        ".ttlllllltttd.",
+        "..t.t...t.ttt.",
+        "..t.t...t.tet.",
+        "..t.t...t.ttt.",
+        "..d.d...d.d.n."
+      ],
+      sleep: [
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+        "..........d.d.",
+        "..........tt..",
+        ".wtttttttttkt.",
+        ".tttttttttttn.",
+        ".ttllllllttt..",
+        "..ddttttttdd.."
+      ]
+    },
+    monkey: {
+      pal: { m: "#5b3b28", f: "#d9a877", e: K, d: "#3d2619" },
+      stand: [
+        "...........",
+        "d....mmmm..",
+        "d...mmffm..",
+        "d...mfefe..",
+        ".d..mmfff..",
+        ".d.mmmmm...",
+        "..dmmmmmm..",
+        "...mmmmmm..",
+        "...mm..mm..",
+        "...m....m..",
+        "...d....d.."
+      ],
+      walk: [
+        "...........",
+        ".....mmmm..",
+        "d...mmffm..",
+        "d...mfefe..",
+        "d...mmfff..",
+        ".d.mmmmm...",
+        "..dmmmmmmm.",
+        "...mmmmmm.m",
+        "..mm....m..",
+        ".m.......m.",
+        ".d.......d."
+      ],
+      eat: [
+        "...........",
+        "d....mmmm..",
+        "d...mmffm..",
+        "d...mfefe..",
+        ".d..mmfof..",
+        ".d.mmmmom..",
+        "..dmmmmmm..",
+        "...mmmmmm..",
+        "...mm..mm..",
+        "...m....m..",
+        "...d....d.."
+      ],
+      sleep: [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "....mmmm...",
+        "...mmmmmm..",
+        "..mmmmmffm.",
+        "..mmmmmfkf.",
+        "d.mmmmmmm..",
+        ".dddmmmdd.."
+      ]
+    },
+    hornbill: {
+      pal: { k: "#1d1b22", w: "#f1ead8", y: "#f5b82e", o: "#e2701c", e: "#f4f4f4", d: "#55504a" },
+      stand: [
+        "......oo....",
+        ".....kkoyy..",
+        "....kkekyyy.",
+        "....kkkk.y..",
+        "...kkkww....",
+        "..kkkkww....",
+        ".kkkkkw.....",
+        "kkk.d.d.....",
+        "kk..d.d....."
+      ],
+      walk: [
+        "kkk.........",
+        ".kkkk..oo...",
+        "..kkkkkkoyy.",
+        "kkkkkkkekyyy",
+        ".kkkkkkkk.y.",
+        "....kwwk....",
+        "....kww.....",
+        "............",
+        "............"
+      ],
+      fly2: [
+        "............",
+        ".......oo...",
+        "..kkkkkkoyy.",
+        "kkkkkkkekyyy",
+        ".kkkkkkkk.y.",
+        "..kkkwwk....",
+        ".kkkkww.....",
+        "kkk.........",
+        "............"
+      ],
+      eat: [
+        "............",
+        "............",
+        "....kkkk....",
+        "...kkkkekoo.",
+        "...kkkwwyyy.",
+        "..kkkkwwyy..",
+        ".kkkkkw.y...",
+        "kkk.d.d.....",
+        "kk..d.d....."
+      ],
+      sleep: [
+        "............",
+        "............",
+        "............",
+        ".....kkk....",
+        "....kkkkoo..",
+        "...kkkkkyy..",
+        "..kkkkkwyy..",
+        ".kkkkkww....",
+        "kkk.d.d....."
+      ]
+    },
+    leopard: {
+      pal: { y: "#e3b04b", l: "#f3dc9c", s: "#4a2f14", e: K, n: "#2a1a10", d: "#b98a34" },
+      stand: [
+        "..................",
+        "d.............y.y.",
+        ".d...........yyyyy",
+        ".d..yysyyysyyyyeyy",
+        "..dyyyysyyyysyyyyn",
+        "...ysyyyysyyyyyll.",
+        "...yyysyyyysyyl...",
+        "...yyllllllyyy....",
+        "...y.y.....y.y....",
+        "...y.y.....y.y....",
+        "...d.d.....d.d...."
+      ],
+      walk: [
+        "..................",
+        "..............y.y.",
+        "ddd..........yyyyy",
+        "...dyysyyysyyyyeyy",
+        "...yyyysyyyysyyyyn",
+        "...ysyyyysyyyyyll.",
+        "...yyysyyyysyyl...",
+        "...yyllllllyyy....",
+        "..y...y...y...y...",
+        ".y.....y.y.....y..",
+        ".d.....d.d.....d.."
+      ],
+      eat: [
+        "..................",
+        "..................",
+        "d.................",
+        ".d..yysyyysyy.....",
+        ".d.yyyysyyyysyy.y.",
+        "..dysyyyysyyyyyyyy",
+        "...yyysyyyysyyyeyy",
+        "...yyllllllyyyyyyn",
+        "...y.y.....y.yll..",
+        "...y.y.....y.y....",
+        "...d.d.....d.d...."
+      ],
+      sleep: [
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..................",
+        "..............y.y.",
+        "....yysyyysyyyyyyy",
+        "...yyyysyyyysyykyy",
+        "d..ysyyyysyyyyyyyn",
+        ".d.yyysyyyysyyyll.",
+        "..ddddllllllddd..."
+      ]
+    },
+    crocodile: {
+      pal: { g: "#4f7a3a", G: "#35582a", l: "#c9c58a", e: "#f2d544", k: K, w: "#f4f1e0" },
+      stand: [
+        ".....................",
+        "................ee...",
+        "...GgGgGgGgGggggggggg",
+        "ggggggggggggggggkgggg",
+        ".gggggggggggggggwgwgw",
+        "...lllllllllllllllll.",
+        "....gg.......gg......",
+        "....g........g......."
+      ],
+      walk: [
+        ".....................",
+        "................ee...",
+        "...GgGgGgGgGggggggggg",
+        "ggggggggggggggggkgggg",
+        ".gggggggggggggggwgwgw",
+        "...lllllllllllllllll.",
+        "...gg.........gg.....",
+        "..g............g....."
+      ],
+      eat: [
+        ".....................",
+        "................ee.gg",
+        "...GgGgGgGgGgggggggg.",
+        "ggggggggggggggggk....",
+        ".ggggggggggggggggwgw.",
+        "...llllllllllllllllgg",
+        "....gg.......gg......",
+        "....g........g......."
+      ],
+      sleep: [
+        ".....................",
+        ".....................",
+        ".....................",
+        "...GgGgGgGgGgggggggg.",
+        "ggggggggggggggggkgggg",
+        ".gggggggggggggggggggg",
+        "..glllllllllllllllll.",
+        "...gg........gg......"
+      ],
+      swim: [
+        ".....................",
+        ".....................",
+        ".....................",
+        "................ee...",
+        "...G.G.G.G.G..ggkgg..",
+        ".....................",
+        ".....................",
+        "....................."
+      ]
+    }
+  };
+  var HUMAN = {
+    pal: { h: "#2b1d14", s: "#c98d5e", e: K, l: "#5d8a3a", d: "#9a6840" },
+    stand: [
+      "...hhhh...",
+      "..hhhhhh..",
+      "..hssssh..",
+      "..sessse..",
+      "..ssssss..",
+      "...ssss...",
+      "..ssssss..",
+      ".ssssssss.",
+      ".s.ssss.s.",
+      ".s.llll.s.",
+      "...llll...",
+      "...s..s...",
+      "...s..s...",
+      "...d..d..."
+    ],
+    walk: [
+      "...hhhh...",
+      "..hhhhhh..",
+      "..hssssh..",
+      "..sessse..",
+      "..ssssss..",
+      "...ssss...",
+      "..ssssss..",
+      ".ssssssss.",
+      "s..ssss..s",
+      "...llll...",
+      "...llll...",
+      "..s....s..",
+      ".s......s.",
+      ".d......d."
+    ],
+    sleep: [
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "hhh.......",
+      "hsssssllss",
+      "hsksssllss",
+      ".dddddlldd"
+    ]
+  };
+  function animalSprite(sp, pose, dir, young) {
+    const key = sp + pose + dir + (young ? "y" : "a");
+    let c = cache.get(key);
+    if (c) return c;
+    const A = ANIMALS[sp];
+    c = art(A[pose] || A.stand, A.pal);
+    if (sp === "deer" && young) {
+      const g = c.getContext("2d");
+      g.fillStyle = "#f4ecd8";
+      for (const [x, y] of [[3, 6], [5, 7], [7, 6], [9, 7]]) g.fillRect(x, y, 1, 1);
+    }
+    if (young) c = scaled(c, 0.66);
+    if (dir < 0) c = flip(c);
+    cache.set(key, c);
+    return c;
+  }
+  function humanSprite(pose, dir) {
+    const key = "human" + pose + dir;
+    let c = cache.get(key);
+    if (c) return c;
+    c = art(HUMAN[pose] || HUMAN.stand, HUMAN.pal);
+    if (dir < 0) c = flip(c);
+    cache.set(key, c);
+    return c;
+  }
+  function blob(g, cx, cy, rx, ry, col) {
+    g.fillStyle = col;
+    for (let y = -ry; y <= ry; y++) {
+      const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / (ry * ry + 0.01))));
+      g.fillRect(cx - half, cy + y, half * 2 + 1, 1);
+    }
+  }
+  function treeSprite(stage, dry) {
+    const key = "tree" + stage + (dry ? "d" : "");
+    let c = cache.get(key);
+    if (c) return c;
+    const dark = dry ? "#6d6a2c" : "#1f5a2c", mid = dry ? "#8e8a3a" : "#2f7d3a", light = dry ? "#aaa54a" : "#4aa24c";
+    if (stage === 0) {
+      c = canvas(7, 9);
+      const g = c.getContext("2d");
+      g.fillStyle = "#6b4526";
+      g.fillRect(3, 5, 1, 4);
+      blob(g, 3, 3, 2, 2, mid);
+      g.fillStyle = light;
+      g.fillRect(2, 2, 2, 1);
+    } else if (stage === 1) {
+      c = canvas(14, 18);
+      const g = c.getContext("2d");
+      g.fillStyle = "#6b4526";
+      g.fillRect(6, 10, 2, 8);
+      g.fillStyle = "#4e311b";
+      g.fillRect(7, 10, 1, 8);
+      blob(g, 7, 6, 6, 5, dark);
+      blob(g, 6, 5, 5, 4, mid);
+      blob(g, 5, 4, 2, 1, light);
+    } else {
+      c = canvas(24, 30);
+      const g = c.getContext("2d");
+      g.fillStyle = "#6b4526";
+      g.fillRect(10, 17, 4, 13);
+      g.fillStyle = "#4e311b";
+      g.fillRect(12, 17, 2, 13);
+      g.fillStyle = "#6b4526";
+      g.fillRect(9, 28, 6, 2);
+      blob(g, 12, 11, 11, 9, dark);
+      blob(g, 11, 10, 10, 8, mid);
+      blob(g, 7, 7, 3, 2, light);
+      blob(g, 15, 6, 3, 2, light);
+      blob(g, 11, 12, 3, 1, light);
+      g.fillStyle = dark;
+      for (const [x, y] of [[5, 13], [17, 12], [10, 4], [19, 8], [8, 16]]) g.fillRect(x, y, 2, 1);
+    }
+    cache.set(key, c);
+    return c;
+  }
+  function bushSprite(grown, dry) {
+    const key = "bush" + grown + (dry ? "d" : "");
+    let c = cache.get(key);
+    if (c) return c;
+    const dark = dry ? "#7a7436" : "#2c6b34", mid = dry ? "#9a9442" : "#3f8f42", light = dry ? "#b6b05a" : "#63b356";
+    if (!grown) {
+      c = canvas(7, 6);
+      const g = c.getContext("2d");
+      blob(g, 3, 3, 3, 2, mid);
+      g.fillStyle = light;
+      g.fillRect(2, 2, 2, 1);
+    } else {
+      c = canvas(14, 11);
+      const g = c.getContext("2d");
+      blob(g, 7, 6, 6, 4, dark);
+      blob(g, 6, 5, 5, 3, mid);
+      blob(g, 4, 4, 2, 1, light);
+      blob(g, 9, 5, 1, 1, light);
+      g.fillStyle = "#4e311b";
+      g.fillRect(6, 10, 2, 1);
+    }
+    cache.set(key, c);
+    return c;
+  }
+  var THINGS = {
+    boulder: { pal: { g: "#8d8f92", l: "#b4b6b8", d: "#5d5f63" }, rows: [
+      "....llll......",
+      "..llllllgg....",
+      ".lllllggggg...",
+      ".llggggggggd..",
+      "gggggggggggdd.",
+      "ggggggggggddd.",
+      "gggggggdddddd.",
+      ".dgggdddddddd.",
+      "..dddddddddd.."
+    ] },
+    stone: { pal: { g: "#9a9c9f", l: "#c2c4c6", d: "#66686c" }, rows: [".ll..", "lggd.", "gggdd", ".ddd."] },
+    campfire: { pal: { s: "#77797c", w: "#5a3a1e", k: "#2b2420" }, rows: [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "..w......w..",
+      "...ww..ww...",
+      ".s..wwww..s.",
+      "sss.kkkk.sss",
+      ".ssssssssss."
+    ] },
+    flame1: { pal: { r: "#e2501c", o: "#f59a23", y: "#ffe36e" }, rows: ["....r...", "...ro...", "..roor..", "..royor.", ".rooyor.", ".royyyor", ".royyyor", "..rooor."] },
+    flame2: { pal: { r: "#e2501c", o: "#f59a23", y: "#ffe36e" }, rows: ["...r....", "....or..", "..rroo..", ".roryor.", ".royyor.", "royyyor.", ".royyor.", "..roor.."] },
+    shelter: { pal: { l: "#6f9a3c", d: "#4d7128", w: "#6b4526", k: "#241a12", h: "#8fb84e" }, rows: [
+      ".........ww.........",
+      "........hllw........",
+      ".......hllldw.......",
+      "......hlllllld......",
+      ".....hllllllldd.....",
+      "....hlllldlllldd....",
+      "...hllldllllldldd...",
+      "..hllllllkkllllddd..",
+      ".hllldllkkkkllldldd.",
+      "hllllllkkkkkklllddd.",
+      "wlldllkkkkkkkkldlddw",
+      "w.....kkkkkkkk.....w"
+    ] },
+    fence: { pal: { w: "#8a6236", d: "#5f4022", l: "#a87c48" }, rows: [
+      ".l....l....l....",
+      ".w....w....w....",
+      "lwllllwllllwllll",
+      "dwddddwddddwdddd",
+      ".w....w....w....",
+      "lwllllwllllwllll",
+      "dwddddwddddwdddd",
+      ".w....w....w....",
+      ".d....d....d...."
+    ] },
+    carcass: { pal: { r: "#8f2f2a", b: "#efe7d4", d: "#5e1f1c" }, rows: ["...b.b.b...", "..rbrbrbr..", ".rrrrrrrrb.", "brrdrrdrrbb", ".drrrrrrd.."] },
+    bones: { pal: { b: "#efe7d4", d: "#bdb49c" }, rows: ["..b.b.b...", ".bdbdbdb.b", "b.b.b.b.bb", "..d.d.d..."] },
+    dung: { pal: { d: "#4b3320", l: "#6a4a2e" }, rows: [".l..", "ldl.", "dddl"] },
+    spear: { pal: { w: "#8a6236", s: "#c2c4c6" }, rows: ["..........ss", "wwwwwwwwwwss", "..........ss"] },
+    axe: { pal: { w: "#8a6236", s: "#c2c4c6", d: "#77797c" }, rows: [".ssd", "sssw", ".sdw", "...w", "...w", "...w"] },
+    spearUp: { pal: { w: "#8a6236", s: "#c2c4c6" }, rows: [".s.", "sss", ".w.", ".w.", ".w.", ".w.", ".w.", ".w.", ".w.", ".w."] },
+    torch: { pal: { w: "#8a6236", r: "#e2501c", y: "#ffe36e" }, rows: [".r.", "ryr", "ryr", ".w.", ".w.", ".w.", ".w."] },
+    torchOff: { pal: { w: "#8a6236", k: "#2b2420" }, rows: ["...", ".k.", "kkk", ".w.", ".w.", ".w.", ".w."] }
+  };
+  function thing(name) {
+    let c = cache.get("t" + name);
+    if (!c) {
+      c = art(THINGS[name].rows, THINGS[name].pal);
+      cache.set("t" + name, c);
+    }
+    return c;
+  }
+  var ICONS = {
+    sleep: { pal: { z: "#dfe8ff" }, rows: ["zzzz...", "..z....", ".z..zzz", "zzzz.z.", "....zzz", ".......", "......."] },
+    drink: { pal: { b: "#57b6ee", l: "#c9ecff" }, rows: ["...b...", "..bbb..", "..blb..", ".bblbb.", ".bbbbb.", "..bbb..", "......."] },
+    eat: { pal: { g: "#7fd45a", d: "#3f8f42" }, rows: [".....g.", "...ggg.", "..gggd.", ".ggdg..", ".gdg...", "d......", "......."] },
+    meat: { pal: { r: "#d2463c", w: "#f2ead8" }, rows: ["..rrr..", ".rrrrr.", ".rrrrr.", "..rrr..", "...w...", "..ww...", "......."] },
+    flee: { pal: { y: "#ffd84a" }, rows: ["..yyy..", "..yyy..", "..yyy..", "...y...", "...y...", ".......", "...y..."] },
+    mate: { pal: { p: "#ff7aa8" }, rows: [".pp.pp.", "ppppppp", "ppppppp", ".ppppp.", "..ppp..", "...p...", "......."] },
+    hunt: { pal: { r: "#ff5a3c" }, rows: ["r.r.r..", "r.r.r..", "r.r.r..", ".r.r.r.", ".r.r.r.", "..r.r.r", "......."] },
+    poop: { pal: { d: "#8a5a34", l: "#b07a48" }, rows: ["...l...", "..ldd..", "..ddd..", ".ldddd.", ".ddddd.", "ddddddd", "......."] },
+    search: { pal: { w: "#f4f1e0" }, rows: [".www...", "w...w..", "....w..", "..ww...", "..w....", ".......", "..w...."] },
+    nurse: { pal: { w: "#ffffff", p: "#ff7aa8" }, rows: [".......", ".p...p.", "ppp.ppp", ".ppppp.", "..ppp..", "...p...", "......."] },
+    preg: { pal: { p: "#ffb0cc" }, rows: [".......", "..ppp..", ".p...p.", ".p.p.p.", ".p...p.", "..ppp..", "......."] }
+  };
+  function icon(name) {
+    let c = cache.get("i" + name);
+    if (c) return c;
+    const src = art(ICONS[name].rows, ICONS[name].pal);
+    c = canvas(11, 11);
+    const g = c.getContext("2d");
+    g.fillStyle = "rgba(20,16,14,0.78)";
+    g.fillRect(1, 0, 9, 11);
+    g.fillRect(0, 1, 11, 9);
+    g.drawImage(src, 2, 2);
+    cache.set("i" + name, c);
+    return c;
+  }
+  function grassTile(level, variant, tone) {
+    const key = "g" + level + variant + tone;
+    let c = cache.get(key);
+    if (c) return c;
+    c = canvas(16, 16);
+    const g = c.getContext("2d");
+    const base = [["#b9a44e", "#cdbb62", "#9c8a3e"], ["#6fa53f", "#86bb4e", "#55873a"], ["#3f9140", "#55ab4e", "#2f7436"]][tone];
+    let s = level * 7919 + variant * 104729 + 17 >>> 0;
+    const rnd = () => {
+      s = Math.imul(s, 1664525) + 1013904223 >>> 0;
+      return s / 4294967296;
+    };
+    if (level >= 4) {
+      g.fillStyle = base[0];
+      g.fillRect(0, 0, 16, 16);
+    } else if (level === 3) {
+      g.fillStyle = base[0];
+      for (let k = 0; k < 150; k++) g.fillRect(rnd() * 16 | 0, rnd() * 16 | 0, 2, 1);
+    }
+    const blades = [0, 9, 22, 30, 26, 34][level];
+    for (let k = 0; k < blades; k++) {
+      const x = rnd() * 16 | 0, y = rnd() * 15 | 0;
+      g.fillStyle = base[rnd() < 0.5 ? 1 : 2];
+      g.fillRect(x, y, 1, level >= 5 ? 3 : 2);
+    }
+    cache.set(key, c);
+    return c;
+  }
+
+  // island/src/app/render.js
+  var TS = 16;
+  var SP_COLOR = { capybara: "#c2813a", deer: "#f0e2b0", monkey: "#b683dc", hornbill: "#ffd23c", leopard: "#ff6a3c", crocodile: "#6cc04a" };
+  var lerp = (a, b, t) => a + (b - a) * t;
+  function mix(c1, c2, t) {
+    const r = Math.round(lerp(c1[0], c2[0], t)), g = Math.round(lerp(c1[1], c2[1], t)), b = Math.round(lerp(c1[2], c2[2], t));
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+  var SOIL = [];
+  for (let k = 0; k <= 8; k++) SOIL.push(mix([178, 146, 96], [104, 78, 50], k / 8));
+  var FRUIT_AT = [[6, 9], [15, 7], [10, 14], [18, 13]];
+  var BERRY_AT = [[3, 4], [8, 3], [10, 6]];
+  var FALLEN_AT = [[-6, -1], [5, 0], [-2, 1], [8, -2]];
+  function makeRenderer(canvas2) {
+    const ctx = canvas2.getContext("2d");
+    const dark = document.createElement("canvas"), dctx = dark.getContext("2d");
+    const R2 = { canvas: canvas2, vw: 240, vh: 400, scale: 4, css: 1, camX: 0, camY: 0, time: 0, selected: null, ox: 0, oy: 0 };
+    R2.resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const cw = canvas2.clientWidth || 390, ch = canvas2.clientHeight || 844;
+      const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+      R2.scale = Math.max(1, Math.round(Math.min(pw, ph) / 232));
+      R2.vw = Math.ceil(pw / R2.scale);
+      R2.vh = Math.ceil(ph / R2.scale);
+      canvas2.width = R2.vw;
+      canvas2.height = R2.vh;
+      dark.width = R2.vw;
+      dark.height = R2.vh;
+      R2.css = cw / R2.vw;
+      ctx.imageSmoothingEnabled = false;
+    };
+    R2.toWorld = (cssX, cssY) => ({ x: R2.camX + cssX / R2.css / TS, y: R2.camY + cssY / R2.css / TS });
+    function drawTiles(sim2) {
+      const w = sim2.world, t = R2.time;
+      const x0 = Math.max(0, Math.floor(R2.camX)), x1 = Math.min(W - 1, Math.ceil(R2.camX + R2.vw / TS));
+      const y0 = Math.max(0, Math.floor(R2.camY)), y1 = Math.min(H - 1, Math.ceil(R2.camY + R2.vh / TS));
+      ctx.fillStyle = "#1c5f96";
+      ctx.fillRect(0, 0, R2.vw, R2.vh);
+      const streams = [];
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+        const i = ty * W + tx, sx = tx * TS - R2.ox, sy = ty * TS - R2.oy, ter = w.terrain[i], h = hash2(tx, ty, 7);
+        if (ter === T_SEA) {
+          ctx.fillStyle = "#1c5f96";
+          ctx.fillRect(sx, sy, TS, TS);
+          const ph = (t * 0.6 + h * 9) % 3;
+          if (ph < 1) {
+            ctx.fillStyle = "#3a7fb4";
+            ctx.fillRect(sx + (h * 11 | 0), sy + (h * 97 % 13 | 0), 4, 1);
+          }
+          continue;
+        }
+        if (w.wat[i] === 2) {
+          ctx.fillStyle = w.lakeDepth[i] > 0.05 ? "#2a73ad" : "#3585bf";
+          ctx.fillRect(sx, sy, TS, TS);
+          const ph = (t * 0.5 + h * 7) % 4;
+          if (ph < 1) {
+            ctx.fillStyle = "#6fb4e0";
+            ctx.fillRect(sx + 2 + (h * 9 | 0), sy + 3 + (h * 53 % 9 | 0), 3, 1);
+          }
+          ctx.fillStyle = "#8fd0ee";
+          if (ty > 0 && w.wat[i - W] !== 2) ctx.fillRect(sx, sy, TS, 1);
+          if (tx > 0 && w.wat[i - 1] !== 2) ctx.fillRect(sx, sy, 1, TS);
+          if (tx < W - 1 && w.wat[i + 1] !== 2) ctx.fillRect(sx + TS - 1, sy, 1, TS);
+          ctx.fillStyle = "#1d5a8c";
+          if (ty < H - 1 && w.wat[i + W] !== 2) ctx.fillRect(sx, sy + TS - 1, TS, 1);
+          continue;
+        }
+        if (ter === T_SAND) {
+          ctx.fillStyle = "#e4d199";
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = "#cdb97f";
+          ctx.fillRect(sx + (h * 13 | 0), sy + (h * 71 % 14 | 0), 2, 1);
+        } else if (ter === T_ROCK) {
+          ctx.fillStyle = "#8f8a7c";
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.fillStyle = "#777266";
+          ctx.fillRect(sx + (h * 12 | 0), sy + (h * 61 % 13 | 0), 3, 2);
+          ctx.fillStyle = "#a6a193";
+          ctx.fillRect(sx + (h * 37 % 12 | 0), sy + (h * 23 % 12 | 0), 2, 1);
+        } else {
+          ctx.fillStyle = SOIL[Math.min(8, w.moist[i] * 9 | 0)];
+          ctx.fillRect(sx, sy, TS, TS);
+          if (h < 0.3) {
+            ctx.fillStyle = "rgba(60,40,20,0.25)";
+            ctx.fillRect(sx + (h * 40 | 0), sy + (h * 83 % 14 | 0), 2, 1);
+          }
+        }
+        if (w.burnt[i] > 0.15) {
+          ctx.fillStyle = "rgba(34,28,24," + Math.min(0.85, w.burnt[i]).toFixed(2) + ")";
+          ctx.fillRect(sx, sy, TS, TS);
+          if (h > 0.6) {
+            ctx.fillStyle = "#6b655c";
+            ctx.fillRect(sx + (h * 13 | 0), sy + (h * 31 % 13 | 0), 2, 1);
+          }
+        }
+        const g = w.grass[i];
+        if (g >= 0.08) {
+          const level = g < 0.22 ? 1 : g < 0.4 ? 2 : g < 0.6 ? 3 : g < 0.8 ? 4 : 5, m = w.moist[i];
+          ctx.drawImage(grassTile(level, h < 0.5 ? 0 : 1, m < 0.16 ? 0 : m < 0.36 ? 1 : 2), sx, sy);
+        }
+        if (w.wat[i] === 1) streams.push(i);
+        if (w.fire[i] > 0) {
+          ctx.fillStyle = "rgba(255,140,30,0.45)";
+          ctx.fillRect(sx, sy, TS, TS);
+          ctx.drawImage(thing((t * 8 + h * 10 | 0) % 2 ? "flame1" : "flame2"), sx + 4, sy + 4);
+        }
+      }
+      for (const i of streams) {
+        const tx = i % W, ty = i / W | 0, sx = tx * TS - R2.ox, sy = ty * TS - R2.oy;
+        ctx.fillStyle = "#7a6238";
+        ctx.fillRect(sx + 2, sy + 2, TS - 4, TS - 4);
+      }
+      for (const i of streams) {
+        const tx = i % W, ty = i / W | 0, sx = tx * TS - R2.ox, sy = ty * TS - R2.oy, h = hash2(tx, ty, 7);
+        const up = ty > 0 && w.wat[i - W] > 0, dn = ty < H - 1 && w.wat[i + W] > 0, lf = tx > 0 && w.wat[i - 1] > 0, rt = tx < W - 1 && w.wat[i + 1] > 0;
+        ctx.fillStyle = "#4b9bd2";
+        ctx.fillRect(sx + 3, sy + 3, TS - 6, TS - 6);
+        if (up) ctx.fillRect(sx + 3, sy, TS - 6, 3);
+        if (dn) ctx.fillRect(sx + 3, sy + TS - 3, TS - 6, 3);
+        if (lf) ctx.fillRect(sx, sy + 3, 3, TS - 6);
+        if (rt) ctx.fillRect(sx + TS - 3, sy + 3, 3, TS - 6);
+        if (ty < H - 1 && !dn) {
+          if (tx < W - 1 && !rt && w.wat[i + W + 1] > 0) ctx.fillRect(sx + TS - 6, sy + TS - 6, 12, 12);
+          if (tx > 0 && !lf && w.wat[i + W - 1] > 0) ctx.fillRect(sx - 6, sy + TS - 6, 12, 12);
+        }
+        const ph = (t * 1.4 + h * 5) % 2;
+        ctx.fillStyle = "#9fd6f2";
+        ctx.fillRect(sx + 4 + (ph * 4 | 0), sy + 5 + (h * 6 | 0), 3, 1);
+      }
+      return { x0, x1, y0, y1 };
+    }
+    function drawAnimal(sim2, a, alpha, list) {
+      const S = SPECIES[a.sp], w = sim2.world;
+      const x = a.px + (a.x - a.px) * alpha, y = a.py + (a.y - a.py) * alpha;
+      if (x < R2.camX - 2 || x > R2.camX + R2.vw / TS + 2 || y < R2.camY - 3 || y > R2.camY + R2.vh / TS + 2) return;
+      const moving = Math.abs(a.x - a.px) + Math.abs(a.y - a.py) > 4e-3;
+      const dx = a.x - a.px, dir = Math.abs(dx) > 2e-3 ? dx < 0 ? -1 : 1 : a.dir || 1;
+      const st = a.state, young = a.age < S.mature * 0.6, tile = w.wat[(y | 0) * W + (x | 0)];
+      let pose = "stand", lift = 0;
+      const step2 = (R2.time * (a.fast ? 9 : 5) + a.id | 0) % 2;
+      if (st === "sleep") pose = "sleep";
+      else if (st === "graze" && !moving || st === "eatfruit" || st === "eatmeat" || st === "drink") pose = "eat";
+      else if (moving) pose = step2 ? "walk" : "stand";
+      if (a.sp === "hornbill") {
+        if (a.air || moving && st !== "eatfruit") {
+          pose = step2 ? "walk" : "fly2";
+          lift = 13;
+        } else if (a.inTree || st === "sleep" || st === "eatfruit") lift = 15;
+      } else if (a.inTree) lift = 15;
+      if (a.sp === "crocodile" && tile === 2 && st !== "lunge") pose = "swim";
+      list.push({ y: y + (lift ? 0.6 : 0), a, x, yy: y, pose, lift, dir, young, kind: 0 });
+    }
+    function paintAnimal(sim2, d) {
+      const a = d.a, spr = animalSprite(a.sp, d.pose, d.dir, d.young);
+      const sx = Math.round(d.x * TS - R2.ox), sy = Math.round(d.yy * TS - R2.oy);
+      const bob = (a.state === "graze" || a.state === "eatfruit" || a.state === "eatmeat" || a.state === "drink" || a.state === "nurse") && (R2.time * 3 + a.id | 0) % 2 ? 1 : 0;
+      const top = sy - spr.height + 3 - d.lift + bob;
+      if (d.pose !== "swim") {
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        ctx.fillRect(sx - (spr.width >> 1) + 2, sy + 2, spr.width - 4, 2);
+      }
+      if (R2.selected && R2.selected.type === "animal" && R2.selected.ref === a) ring(sx, sy + 2, spr.width);
+      ctx.drawImage(spr, sx - (spr.width >> 1), top);
+      if (a.hp < SPECIES[a.sp].hp * 0.6 && a.lastHurt === "player") {
+        ctx.fillStyle = "#c92a2a";
+        ctx.fillRect(sx - 4, top - 2, Math.max(1, Math.round(8 * a.hp / SPECIES[a.sp].hp)), 1);
+      }
+      let ic = a.state === "nurse" ? "nurse" : iconOf(a);
+      if (ic === "eat" && SPECIES[a.sp].diet === "meat") ic = "meat";
+      if (ic) ctx.drawImage(icon(ic), sx - 5, top - 12 + (R2.time * 2 + a.id | 0) % 2);
+    }
+    function ring(sx, sy, wide) {
+      const r = Math.max(7, (wide >> 1) + 2);
+      ctx.fillStyle = "#fff6c8";
+      for (let k = 0; k < 20; k++) {
+        const an = k / 20 * 6.283 + R2.time * 1.5;
+        ctx.fillRect(Math.round(sx + Math.cos(an) * r), Math.round(sy + Math.sin(an) * r * 0.45), 1, 1);
+      }
+    }
+    function paintThing(sim2, t) {
+      const w = sim2.world, sx = Math.round(t.x * TS - R2.ox), base = Math.round(t.y * TS - R2.oy) + 6;
+      const sel = R2.selected && R2.selected.type === "thing" && R2.selected.ref === t;
+      if (t.kind === K_TREE) {
+        const mature = isMature(t), stage = mature ? 2 : t.grown < PLANT.tree.mature * 0.4 ? 0 : 1;
+        const spr = treeSprite(stage, t.stress > 0.4), left = sx - (spr.width >> 1), top = base - spr.height;
+        if (sel) ring(sx, base - 1, spr.width);
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        ctx.fillRect(sx - (spr.width >> 2) - 1, base - 1, (spr.width >> 1) + 2, 2);
+        ctx.drawImage(spr, left, top);
+        if (mature) {
+          for (let k = 0; k < Math.min(4, t.fruit); k++) {
+            ctx.fillStyle = "#f29a1f";
+            ctx.fillRect(left + FRUIT_AT[k][0], top + FRUIT_AT[k][1], 2, 2);
+            ctx.fillStyle = "#ffd27a";
+            ctx.fillRect(left + FRUIT_AT[k][0], top + FRUIT_AT[k][1], 1, 1);
+          }
+          for (let k = 0; k < Math.min(4, t.fallen); k++) {
+            ctx.fillStyle = "#d9801a";
+            ctx.fillRect(sx + FALLEN_AT[k][0], base + FALLEN_AT[k][1], 2, 2);
+          }
+        }
+        if (w.fire[t.i] > 0) {
+          ctx.drawImage(thing((R2.time * 8 | 0) % 2 ? "flame1" : "flame2"), sx - 4, top + 4);
+          ctx.drawImage(thing((R2.time * 8 + 1 | 0) % 2 ? "flame1" : "flame2"), sx - 8, top + 10);
+        }
+      } else if (t.kind === K_BUSH) {
+        const mature = isMature(t), spr = bushSprite(mature, t.stress > 0.4), left = sx - (spr.width >> 1), top = base - spr.height;
+        if (sel) ring(sx, base - 2, spr.width);
+        ctx.drawImage(spr, left, top);
+        if (mature) for (let k = 0; k < Math.min(3, t.fruit); k++) {
+          ctx.fillStyle = "#c2306e";
+          ctx.fillRect(left + BERRY_AT[k][0], top + BERRY_AT[k][1], 2, 2);
+          ctx.fillStyle = "#f08ab4";
+          ctx.fillRect(left + BERRY_AT[k][0], top + BERRY_AT[k][1], 1, 1);
+        }
+        if (w.fire[t.i] > 0) ctx.drawImage(thing((R2.time * 8 | 0) % 2 ? "flame1" : "flame2"), sx - 4, top);
+      } else {
+        const spr = thing(t.kind === K_BOULDER ? "boulder" : "stone");
+        if (sel) ring(sx, base - 2, spr.width);
+        ctx.drawImage(spr, sx - (spr.width >> 1), base - spr.height - (t.kind === K_STONE ? 3 : 0));
+      }
+    }
+    function paintPlayer(sim2, alpha) {
+      const p = sim2.player;
+      if (p.ghost) return;
+      const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha;
+      const sx = Math.round(x * TS - R2.ox), sy = Math.round(y * TS - R2.oy);
+      if (!p.alive) {
+        ctx.drawImage(thing("bones"), sx - 5, sy - 2);
+        return;
+      }
+      const pose = p.sleeping ? "sleep" : p.moving ? (R2.time * 7 | 0) % 2 ? "walk" : "stand" : "stand";
+      const spr = humanSprite(pose, p.dir), top = sy - spr.height + 3;
+      if (p.hidden) return;
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.fillRect(sx - 4, sy + 2, 8, 2);
+      ctx.drawImage(spr, sx - 5, top);
+      if (p.tool && !p.sleeping) {
+        const up = p.swing > 0 ? 3 : 0, name = p.tool === "spear" ? "spearUp" : p.tool === "torch" ? "torch" : "axe", tspr = thing(name);
+        ctx.drawImage(tspr, sx + (p.dir > 0 ? 5 : -5 - tspr.width), top + 4 - up - (p.tool === "spear" ? 3 : 0));
+      }
+      if (p.busy) {
+        const f = 1 - p.busy.t / p.busy.total;
+        ctx.fillStyle = "rgba(20,16,14,0.8)";
+        ctx.fillRect(sx - 7, top - 5, 14, 3);
+        ctx.fillStyle = "#ffe36e";
+        ctx.fillRect(sx - 6, top - 4, Math.round(12 * f), 1);
+      }
+    }
+    function paintStruct(s) {
+      const sx = Math.round(s.x * TS - R2.ox), base = Math.round(s.y * TS - R2.oy) + 6;
+      if (s.kind === "campfire") {
+        const spr = thing("campfire");
+        ctx.drawImage(spr, sx - 6, base - spr.height);
+        if (s.fuel > 0) ctx.drawImage(thing((R2.time * 9 | 0) % 2 ? "flame1" : "flame2"), sx - 4, base - 15);
+      } else if (s.kind === "shelter") {
+        const spr = thing("shelter");
+        ctx.drawImage(spr, sx - 10, base - spr.height + 1);
+      } else {
+        const spr = thing("fence");
+        ctx.drawImage(spr, sx - 8, base - spr.height + 1);
+      }
+    }
+    function paintDrop(d) {
+      const sx = Math.round(d.x * TS - R2.ox), sy = Math.round(d.y * TS - R2.oy);
+      if (sx < -20 || sy < -20 || sx > R2.vw + 20 || sy > R2.vh + 20) return;
+      if (d.kind === "carcass") {
+        const spr = thing(d.meat > 0.8 ? "carcass" : "bones");
+        ctx.drawImage(spr, sx - 5, sy - 2);
+        if (R2.selected && R2.selected.ref === d) ring(sx, sy + 1, 12);
+      } else if (d.kind === "dung") ctx.drawImage(thing("dung"), sx - 2, sy);
+      else if (d.kind === "spear") ctx.drawImage(thing("spear"), sx - 6, sy);
+    }
+    function nightAndWeather(sim2) {
+      const p = sim2.player, w = sim2.world, darkness = (1 - sim2.light) * 0.64;
+      if (darkness > 0.02) {
+        dctx.globalCompositeOperation = "source-over";
+        dctx.clearRect(0, 0, R2.vw, R2.vh);
+        dctx.fillStyle = "rgba(8,12,44," + darkness.toFixed(3) + ")";
+        dctx.fillRect(0, 0, R2.vw, R2.vh);
+        dctx.globalCompositeOperation = "destination-out";
+        const hole = (x, y, r) => {
+          const sx = x * TS - R2.ox, sy = y * TS - R2.oy;
+          if (sx < -r || sy < -r || sx > R2.vw + r || sy > R2.vh + r) return;
+          const gr = dctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r);
+          gr.addColorStop(0, "rgba(0,0,0,0.95)");
+          gr.addColorStop(1, "rgba(0,0,0,0)");
+          dctx.fillStyle = gr;
+          dctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        };
+        for (const s of sim2.structs) if (s.kind === "campfire" && s.fuel > 0) hole(s.x, s.y - 0.3, 86 + Math.sin(R2.time * 9) * 3);
+        if (p.alive && !p.ghost && p.tool === "torch") hole(p.x, p.y - 0.5, 62 + Math.sin(R2.time * 11) * 2);
+        else if (p.alive && !p.ghost) hole(p.x, p.y - 0.4, 22);
+        const lit = w.burning;
+        for (let k = 0; k < lit.length; k += lit.length > 80 ? 3 : 1) hole(lit[k] % W + 0.5, (lit[k] / W | 0) + 0.5, 30);
+        ctx.drawImage(dark, 0, 0);
+      }
+      const rain = sim2.weather.rain;
+      if (rain > 0.04) {
+        ctx.fillStyle = "rgba(60,90,130," + (rain * 0.16).toFixed(3) + ")";
+        ctx.fillRect(0, 0, R2.vw, R2.vh);
+        ctx.fillStyle = "rgba(200,225,255,0.55)";
+        const n = Math.round(rain * R2.vw * 0.5);
+        for (let k = 0; k < n; k++) {
+          const x = (k * 97 + (R2.time * 60 | 0) * 3) % R2.vw, y = (k * 57 + (R2.time * 260 | 0) + k * k) % R2.vh;
+          ctx.fillRect(x, y, 1, 4);
+        }
+      }
+      if (p.hurtFlash > 0) {
+        ctx.fillStyle = "rgba(200,20,20,0.28)";
+        ctx.fillRect(0, 0, R2.vw, R2.vh);
+      }
+    }
+    R2.draw = (sim2, alpha, dt) => {
+      R2.time += dt;
+      const p = sim2.player, vwT = R2.vw / TS, vhT = R2.vh / TS;
+      const fx = p.px + (p.x - p.px) * alpha, fy = p.py + (p.y - p.py) * alpha;
+      const tx = R2.follow ? R2.follow.x : fx, ty = R2.follow ? R2.follow.y : fy;
+      R2.camX = Math.max(0, Math.min(W - vwT, tx - vwT / 2));
+      R2.camY = Math.max(0, Math.min(H - vhT, ty - vhT * 0.46));
+      R2.ox = Math.round(R2.camX * TS);
+      R2.oy = Math.round(R2.camY * TS);
+      const v = drawTiles(sim2), w = sim2.world;
+      if (R2.selected && R2.selected.type === "tile") {
+        const i = R2.selected.i, sx = i % W * TS - R2.ox, sy = (i / W | 0) * TS - R2.oy;
+        ctx.strokeStyle = "#fff6c8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx + 0.5, sy + 0.5, TS - 1, TS - 1);
+      }
+      for (const d of sim2.drops) paintDrop(d);
+      const list = [];
+      for (let y = v.y0; y <= Math.min(H - 1, v.y1 + 2); y++) for (let x = Math.max(0, v.x0 - 1); x <= Math.min(W - 1, v.x1 + 1); x++) {
+        const id = w.thingAt[y * W + x];
+        if (id >= 0) {
+          const t = w.things[id];
+          list.push({ y: t.y, t, kind: 1 });
+        }
+      }
+      for (const s of sim2.structs) list.push({ y: s.y, s, kind: 2 });
+      for (const a of sim2.animals) if (a.alive) drawAnimal(sim2, a, alpha, list);
+      list.push({ y: fy, kind: 3 });
+      list.sort((a, b) => a.y - b.y);
+      const high = [];
+      for (const d of list) {
+        if (d.kind === 0) {
+          if (d.lift) high.push(d);
+          else paintAnimal(sim2, d);
+        } else if (d.kind === 1) paintThing(sim2, d.t);
+        else if (d.kind === 2) paintStruct(d.s);
+        else paintPlayer(sim2, alpha);
+      }
+      for (const d of high) paintAnimal(sim2, d);
+      for (const s of sim2.shots) {
+        const sx = Math.round(s.x * TS - R2.ox), sy = Math.round(s.y * TS - R2.oy) - 6;
+        ctx.fillStyle = "#e9dcc0";
+        ctx.fillRect(sx - 3, sy, 7, 1);
+        ctx.fillStyle = "#c2c4c6";
+        ctx.fillRect(s.vx > 0 ? sx + 3 : sx - 4, sy - 1, 2, 3);
+      }
+      nightAndWeather(sim2);
+    };
+    R2.map = (sim2, cv, layer) => {
+      const g = cv.getContext("2d"), w = sim2.world, img = g.createImageData(W, H), px = img.data;
+      for (let i = 0; i < W * H; i++) {
+        let c;
+        const ter = w.terrain[i];
+        if (ter === T_SEA) c = [28, 95, 150];
+        else if (w.wat[i]) c = [70, 150, 210];
+        else if (w.fire[i] > 0) c = [255, 140, 30];
+        else if (w.burnt[i] > 0.3) c = [52, 44, 38];
+        else if (ter === T_SAND) c = [228, 209, 153];
+        else if (ter === T_ROCK) c = [143, 138, 124];
+        else {
+          const gr = Math.min(1, w.grass[i]);
+          c = [lerp(168, 63, gr), lerp(138, 145, gr), lerp(92, 64, gr)];
+        }
+        const id = w.thingAt[i];
+        if (id >= 0) {
+          const t = w.things[id];
+          if (t.kind === K_TREE) c = [22, 84, 40];
+          else if (t.kind === K_BUSH) c = [46, 110, 54];
+        }
+        px[i * 4] = c[0];
+        px[i * 4 + 1] = c[1];
+        px[i * 4 + 2] = c[2];
+        px[i * 4 + 3] = 255;
+      }
+      cv.width = W * 2;
+      cv.height = H * 2;
+      const tmp = document.createElement("canvas");
+      tmp.width = W;
+      tmp.height = H;
+      tmp.getContext("2d").putImageData(img, 0, 0);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(tmp, 0, 0, W * 2, H * 2);
+      for (const a of sim2.animals) {
+        if (!a.alive) continue;
+        g.fillStyle = "#14100e";
+        g.fillRect(a.x * 2 - 2, a.y * 2 - 2, 4, 4);
+        g.fillStyle = SP_COLOR[a.sp];
+        g.fillRect(a.x * 2 - 1, a.y * 2 - 1, 3, 3);
+      }
+      for (const s of sim2.structs) {
+        g.fillStyle = "#ffffff";
+        g.fillRect(s.x * 2 - 1, s.y * 2 - 1, 3, 3);
+      }
+      const p = sim2.player;
+      if (!p.ghost) {
+        g.fillStyle = "#14100e";
+        g.fillRect(p.x * 2 - 4, p.y * 2 - 4, 8, 8);
+        g.fillStyle = "#ffffff";
+        g.fillRect(p.x * 2 - 3, p.y * 2 - 3, 6, 6);
+        g.fillStyle = "#e23c3c";
+        g.fillRect(p.x * 2 - 2, p.y * 2 - 2, 4, 4);
+      }
+    };
+    return R2;
+  }
+
+  // island/src/app/main.js
+  var $ = (id) => document.getElementById(id);
+  var view = $("view");
+  var R = makeRenderer(view);
+  var sim = null;
+  var paused = true;
+  var started = false;
+  var acc = 0;
+  var last = 0;
+  var tab = null;
+  var held = false;
+  var hudT = 0;
+  var cardT = 0;
+  var lastDay = 0;
+  var toastT = 0;
+  var keys = /* @__PURE__ */ new Set();
+  var stick = { id: -1, x0: 0, y0: 0, x: 0, y: 0, on: false, t0: 0 };
+  function newIsland(seed) {
+    sim = createSim(seed);
+    const p = sim.player;
+    p.ghost = true;
+    p.hidden = true;
+    R.selected = null;
+    started = false;
+    paused = true;
+    lastDay = sim.day;
+  }
+  function applyInput() {
+    const p = sim.player;
+    let mx = 0, my = 0;
+    if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
+    if (keys.has("d") || keys.has("arrowright")) mx += 1;
+    if (keys.has("w") || keys.has("arrowup")) my -= 1;
+    if (keys.has("s") || keys.has("arrowdown")) my += 1;
+    if (stick.on) {
+      mx = stick.x;
+      my = stick.y;
+    }
+    p.mx = mx;
+    p.my = my;
+    p.auto = held;
+    if (held && !p.busy && p.cd <= 0 && p.alive && !p.sleeping) act(sim);
+  }
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1e3 || 0);
+    last = now;
+    if (sim && !paused) {
+      sim.speed = sim.player.sleeping ? PLAYER.sleepSpeed : 1;
+      acc += dt * sim.speed;
+      const max = sim.speed > 1 ? 60 : 4;
+      let n = 0;
+      while (acc >= DT && n < max) {
+        applyInput();
+        step(sim);
+        acc -= DT;
+        n++;
+      }
+      if (acc > DT * 3) acc = 0;
+    }
+    if (sim) {
+      R.draw(sim, paused || sim.speed > 1 ? 1 : acc / DT, dt);
+      hudT -= dt;
+      cardT -= dt;
+      if (hudT <= 0) {
+        hudT = 0.1;
+        hud();
+      }
+      if (cardT <= 0) {
+        cardT = 0.25;
+        card();
+      }
+      if (toastT > 0) {
+        toastT -= dt;
+        if (toastT <= 0) $("toast").classList.remove("on");
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  function toast(text, secs = 2.8) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add("on");
+    toastT = secs;
+  }
+  function setBar(id, v) {
+    const el = $(id);
+    el.querySelector(".fill").style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + "%";
+    el.classList.toggle("low", v < 0.25);
+  }
+  var plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+  function causeWords(deaths) {
+    const by = {};
+    for (const k of SPECIES_KEYS) for (const c in deaths[k]) {
+      const key = c === "leopard" || c === "crocodile" ? "eaten" : c === "player" ? "killed by you" : c;
+      by[key] = (by[key] || 0) + deaths[k][c];
+    }
+    return Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, n]) => n + " " + c).join(", ");
+  }
+  function hud() {
+    const p = sim.player;
+    setBar("b-hp", p.hp / PLAYER.hp);
+    setBar("b-food", 1 - p.hunger);
+    setBar("b-water", 1 - p.thirst);
+    setBar("b-rest", p.energy);
+    const h = sim.hour | 0, m = (sim.hour - h) * 60 | 0;
+    $("c-day").textContent = "Day " + sim.day;
+    $("c-hour").textContent = String(h).padStart(2, "0") + ":" + String(m - m % 10).padStart(2, "0");
+    $("c-sky").textContent = sim.weather.rain > 0.08 ? "Rain" : sim.light < 0.3 ? "Night" : sim.light < 1 ? sim.hour < 12 ? "Dawn" : "Dusk" : "Clear";
+    $("h-tool").textContent = p.tool ? ITEM_NAMES[p.tool].toLowerCase() : "nothing";
+    const a = $("act");
+    let label = "Nothing here", cls = "none";
+    if (!p.alive) label = "...";
+    else if (p.sleeping) {
+      label = "Wake up";
+      cls = "";
+    } else {
+      const t = findTarget(sim);
+      if (t) {
+        label = t.label;
+        cls = t.type === "none" ? "none" : t.type === "attack" || t.type === "ignite" ? "danger" : "";
+      }
+    }
+    if (a.textContent !== label) a.textContent = label;
+    a.className = cls;
+    $("btn-sleep").hidden = p.sleeping || !p.alive;
+    if (p.msg && p.msgT > 2.35) {
+      toast(p.msg);
+      p.msgT = 2.3;
+    }
+    const b = $("banner");
+    if (!p.alive && started) {
+      b.hidden = false;
+      b.textContent = "You died of " + (p.diedOf || "wounds") + ". You wake again " + (p.home ? "at your shelter." : "on the beach.");
+    } else if (p.sleeping) {
+      b.hidden = false;
+      b.textContent = "Sleeping. The island runs " + PLAYER.sleepSpeed + " times faster.";
+    } else b.hidden = true;
+    if (sim.day !== lastDay) {
+      lastDay = sim.day;
+      const s = sim.history[sim.history.length - 1];
+      if (started && s) {
+        const born = SPECIES_KEYS.reduce((t, k) => t + s.births[k], 0), died = causeWords(s.deaths);
+        toast("Day " + sim.day + ". Yesterday: " + born + " born" + (died ? "; died: " + died : "") + ".", 6);
+      }
+    }
+  }
+  function pick(wx, wy) {
+    const w = sim.world;
+    let best = null, bd = 1.25;
+    for (const a of sim.animals) {
+      if (!a.alive) continue;
+      const lift = a.inTree || a.air ? 0.9 : 0.3;
+      const d = Math.hypot(a.x - wx, a.y - lift - wy);
+      if (d < bd) {
+        bd = d;
+        best = a;
+      }
+    }
+    if (best) return { type: "animal", ref: best };
+    for (const d of sim.drops) if (d.kind === "carcass" && Math.hypot(d.x - wx, d.y - wy) < 0.8) return { type: "carcass", ref: d };
+    const tx = wx | 0, ty = wy | 0;
+    for (const [ax, ay] of [[0, 0], [0, 1]]) {
+      const x = tx + ax, y = ty + ay;
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const id = w.thingAt[y * W + x];
+      if (id >= 0) {
+        const t = w.things[id];
+        if (ay === 0 || t.kind === K_TREE && t.grown > PLANT.tree.mature * 0.4) return { type: "thing", ref: t };
+      }
+    }
+    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return null;
+    return { type: "tile", i: ty * W + tx };
+  }
+  var pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+  var barHtml = (name, v, col) => `<div class="bar${v < 0.25 ? " low" : ""}"><span>${name}</span><div class="track"><i class="fill" style="width:${pct(v)}%;background:${col}"></i></div></div>`;
+  var DIET = { grass: "eats grass", fruit: "eats fruit", meat: "eats meat" };
+  function card() {
+    const el = $("card"), s = R.selected;
+    if (!s || tab) {
+      el.hidden = true;
+      return;
+    }
+    let head = "", doing = "", needs = "", facts = [], sprite = null, go = "";
+    const w = sim.world, p = sim.player;
+    if (s.type === "animal") {
+      const a = s.ref, S = SPECIES[a.sp];
+      sprite = animalSprite(a.sp, "stand", 1, false);
+      const stage = a.age < S.wean ? "infant" : a.age < S.mature ? "young" : a.age > S.life * 0.8 ? "old" : "adult";
+      head = S.name + ", " + stage + " " + (a.sex === "f" ? "female" : "male");
+      if (!a.alive) {
+        doing = "Dead: " + (a.cause === "player" ? "killed by you" : a.cause === "leopard" || a.cause === "crocodile" ? "eaten by a " + a.cause : a.cause === "rival" ? "killed by a rival" : a.cause);
+      } else {
+        doing = describe(a);
+        needs = barHtml("Food", 1 - a.hunger, "#f0a23c") + barHtml("Water", 1 - a.thirst, "#5cb8ee") + barHtml("Rest", a.energy, "#b79cf0") + barHtml("Health", a.hp / S.hp, "#e2574a") + barHtml("Body fat", a.cond, "#7fc24e");
+        facts.push(S.role + ", " + DIET[S.diet] + (S.fears.length ? ", fears " + S.fears.join(" and ") : "") + ".");
+        facts.push("Age " + a.age.toFixed(1) + " of about " + S.life + " days." + (a.founder ? "" : " Born here on day " + a.born + "."));
+        if (a.preg >= 0) facts.push("Pregnant: birth in " + a.preg.toFixed(1) + " days.");
+        if (a.kids > 0) facts.push("Raising " + plural(a.kids, "infant") + ".");
+        if (!a.weaned) facts.push("Still drinks its mother's milk.");
+        const g = sim.groups.get(a.group);
+        if (g) facts.push(S.solitary ? "Lives alone and keeps a territory." : "Lives in a group of " + g.n + ".");
+        if (p.tool === "spear" && Math.hypot(a.x - p.x, a.y - p.y) < 8) go = `<button class="go" id="card-go" type="button">Throw spear</button>`;
+      }
+    } else if (s.type === "thing") {
+      const t = s.ref;
+      if (!t.alive) {
+        R.selected = null;
+        el.hidden = true;
+        return;
+      }
+      if (t.kind === K_TREE || t.kind === K_BUSH) {
+        const P = t.kind === K_TREE ? PLANT.tree : PLANT.bush, mature = isMature(t);
+        sprite = t.kind === K_TREE ? treeSprite(mature ? 2 : 1, false) : bushSprite(true, false);
+        head = t.kind === K_TREE ? mature ? "Fruit tree" : "Young tree" : mature ? "Berry bush" : "Young bush";
+        doing = t.stress > 0.4 ? "Wilting: its roots are dry" : mature ? t.fruit + t.fallen > 0 ? "Bearing fruit" : "Growing new fruit" : "Growing";
+        needs = barHtml("Water", t.wet / 0.6, "#5cb8ee") + barHtml("Growth", t.grown / P.mature, "#7fc24e") + barHtml("Fruit", t.fruit / P.maxFruit, "#f0a23c") + barHtml("Age", t.age / t.life, "#b9ad92");
+        facts.push(t.planted ? "You planted it." : t.by && SPECIES[t.by] ? "Grew from a seed in the dung of a " + SPECIES[t.by].name.toLowerCase() + "." : "Was here before you.");
+        if (t.kind === K_TREE && t.fallen > 0) facts.push(plural(t.fallen, "fruit", "fruit") + " on the ground under it.");
+        facts.push(t.kind === K_TREE ? "Monkeys and hornbills eat the fruit and carry the seeds. Deer eat what falls." : "Monkeys eat the berries and carry the seeds.");
+      } else {
+        sprite = thing(t.kind === K_BOULDER ? "boulder" : "stone");
+        head = t.kind === K_BOULDER ? "Boulder" : "Loose stone";
+        doing = t.kind === K_BOULDER ? "An axe breaks stones off it" : "Pick it up";
+      }
+    } else if (s.type === "carcass") {
+      const d = s.ref;
+      if (d.meat <= 0.05 || d.ttl <= 0) {
+        R.selected = null;
+        el.hidden = true;
+        return;
+      }
+      sprite = thing("carcass");
+      head = "Dead " + SPECIES[d.sp].name.toLowerCase();
+      doing = d.cause === "player" ? "Killed by you" : d.cause === "leopard" || d.cause === "crocodile" ? "Killed by a " + d.cause : d.cause === "rival" ? "Killed in a fight over territory" : "Died of " + d.cause;
+      facts.push("Meat left: " + d.meat.toFixed(1) + ". Hunters and you can eat from it.");
+    } else {
+      const i = s.i, ter = w.terrain[i];
+      head = ter === T_SEA ? "Sea" : w.wat[i] === 2 ? "Lake" : w.wat[i] === 1 ? "Stream" : ter === T_SAND ? "Sand" : ter === T_ROCK ? "Rock" : w.burnt[i] > 0.3 ? "Burnt ground" : "Ground";
+      if (ter !== T_SEA && !w.wat[i]) {
+        needs = barHtml("Grass", w.grass[i], "#7fc24e") + barHtml("Moisture", w.moist[i], "#5cb8ee");
+        doing = w.fire[i] > 0 ? "Burning" : w.burnt[i] > 0.55 ? "Ash: nothing grows here for a few days" : w.moist[i] < 0.13 ? "Too dry: grass dies back" : w.grass[i] < 0.3 ? "Grazed short or bare" : "Grass is growing";
+        facts.push("Rain soaks in, the sun dries it, the rest runs downhill. Grass grows only where the ground is moist.");
+      } else doing = w.wat[i] === 2 ? "Animals come here to drink. Crocodiles wait under the bank." : w.wat[i] === 1 ? "Runs downhill after rain" : "Salt water";
+    }
+    const key = head + doing + needs + facts.join("") + go;
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.innerHTML = `<button class="x" id="card-x" type="button" aria-label="Close">x</button><h2><canvas id="card-pic"></canvas>${head}</h2><div class="doing">${doing}</div><div class="needs">${needs}</div><p class="facts">${facts.join(" ")}</p>${go}`;
+      const pic = $("card-pic");
+      if (sprite) {
+        pic.width = sprite.width;
+        pic.height = sprite.height;
+        pic.style.width = sprite.width * 2 + "px";
+        pic.style.height = sprite.height * 2 + "px";
+        pic.getContext("2d").drawImage(sprite, 0, 0);
+      } else {
+        pic.width = 1;
+        pic.height = 1;
+        pic.style.width = "0";
+      }
+    }
+    el.hidden = false;
+  }
+  $("card").addEventListener("click", (e) => {
+    const id = e.target.id;
+    if (id === "card-x") {
+      R.selected = null;
+      card();
+    }
+    if (id === "card-go" && R.selected && R.selected.type === "animal") {
+      const a = R.selected.ref;
+      throwSpear(sim, a.x, a.y);
+    }
+  });
+  var USE = { fruit: "Eat", berry: "Eat", meat: "Eat raw", cooked: "Eat", seed: "Plant in front", axe: "Hold", spear: "Hold", torch: "Hold", campfire: "Place in front", shelter: "Place in front", fence: "Place in front" };
+  var MARKS = { treesCut: ["cut", "tree"], bushesCut: ["cut", "bush", "bushes"], firesSet: ["set", "fire"], planted: ["planted", "seed"], fences: ["built", "fence"], fruitTaken: ["took", "fruit", "fruit"], berriesTaken: ["took", "berry", "berries"], grassCut: ["cut", "tuft of grass", "tufts of grass"], deaths: ["died", "time"] };
+  function markWords(you) {
+    const out = [];
+    for (const k in you) {
+      if (k.startsWith("kill_")) out.push("killed " + plural(you[k], SPECIES[k.slice(5)].name.toLowerCase()));
+      else if (MARKS[k]) out.push(MARKS[k][0] + " " + plural(you[k], MARKS[k][1], MARKS[k][2]));
+    }
+    return out.join(", ");
+  }
+  function chart(cv, series, days, marks, yLabel) {
+    const g = cv.getContext("2d"), Wd = cv.width = 640, Hd = cv.height = 300, L = 38, Rr = 10, T = 16, B = 24;
+    g.clearRect(0, 0, Wd, Hd);
+    let max = 1;
+    for (const s of series) for (const v of s.v) if (v > max) max = v;
+    max = yLabel === "%" ? 100 : Math.ceil(max / 20) * 20;
+    const n = Math.max(2, days.length), X = (k) => L + (Wd - L - Rr) * k / (n - 1), Y = (v) => Hd - B - (Hd - T - B) * v / max;
+    g.font = "13px ui-monospace, Menlo, monospace";
+    g.textBaseline = "middle";
+    for (let k = 0; k <= 4; k++) {
+      const v = max * k / 4, y = Y(v);
+      g.strokeStyle = "#2c2319";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(L, y + 0.5);
+      g.lineTo(Wd - Rr, y + 0.5);
+      g.stroke();
+      g.fillStyle = "#b9ad92";
+      g.textAlign = "right";
+      g.fillText(String(Math.round(v)), L - 6, y);
+    }
+    g.textAlign = "center";
+    g.textBaseline = "top";
+    const every = Math.max(1, Math.ceil(n / 8));
+    for (let k = 0; k < days.length; k += every) g.fillText("d" + days[k], X(k), Hd - B + 6);
+    for (const m of marks) {
+      const x = X(m.k);
+      g.strokeStyle = "#ffd86b";
+      g.setLineDash([3, 3]);
+      g.beginPath();
+      g.moveTo(x + 0.5, T);
+      g.lineTo(x + 0.5, Hd - B);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "#ffd86b";
+      g.textBaseline = "bottom";
+      g.fillText("you", x, T);
+      g.textBaseline = "top";
+    }
+    for (const s of series) {
+      g.strokeStyle = s.c;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      s.v.forEach((v, k2) => {
+        if (k2) g.lineTo(X(k2), Y(v));
+        else g.moveTo(X(k2), Y(v));
+      });
+      g.stroke();
+      const k = s.v.length - 1;
+      g.fillStyle = s.c;
+      g.beginPath();
+      g.arc(X(k), Y(s.v[k]), 4, 0, 6.3);
+      g.fill();
+    }
+  }
+  function sheet() {
+    const body = $("sheet-body"), p = sim.player;
+    for (const b of document.querySelectorAll("#sheet header button[data-tab]")) b.classList.toggle("on", b.dataset.tab === tab);
+    if (tab === "bag") {
+      let html = `<h3>In hand: ${p.tool ? ITEM_NAMES[p.tool] : "nothing"}</h3><div class="items">`;
+      let any = false;
+      for (const k in p.inv) {
+        if (p.inv[k] < 1) continue;
+        any = true;
+        html += `<button class="item${p.tool === k ? " held" : ""}" type="button" data-use="${k}" ${USE[k] ? "" : "disabled"}><b>${ITEM_NAMES[k]} x${p.inv[k]}</b><span>${p.tool === k ? "In hand. Tap to put away" : USE[k] || "Material"}</span></button>`;
+      }
+      html += `</div>` + (any ? "" : `<p>Empty. Break sticks off a bush, pick up loose stones, cut tall grass for fiber, pick fruit. Then look under Make.</p>`);
+      html += `<h3>What your hands can do</h3><p>Stand next to something and press the round button. With an axe in hand it chops trees and bushes and breaks boulders. With a torch it sets fire to the ground in front of you. With a spear, tap an animal and throw.</p>`;
+      body.innerHTML = html;
+    } else if (tab === "make") {
+      let html = "";
+      for (const k in RECIPES) {
+        const r = RECIPES[k];
+        const need = Object.entries(r.needs).map(([i, n]) => `<i class="${p.inv[i] >= n ? "ok" : ""}">${ITEM_NAMES[i]} ${Math.min(p.inv[i], 99)}/${n}</i>`).join(", ");
+        html += `<div class="recipe"><div><b>${r.name}</b>${p.inv[k] ? " (have " + p.inv[k] + ")" : ""}<small>${r.text}</small><span class="need">${need}</span></div><button type="button" data-make="${k}" ${canCraft(sim, k) ? "" : "disabled"}>Make</button></div>`;
+      }
+      body.innerHTML = html + `<p>Sticks: bushes. Stones: loose on the ground, or off a boulder with an axe. Fiber: tall grass. Wood: a grown tree, with an axe.</p>`;
+    } else if (tab === "journal") {
+      const hist = sim.history, days = hist.map((s, k) => k ? s.day : 0), marks = [];
+      hist.forEach((s, k) => {
+        if (s.you && Object.keys(s.you).some((m) => m !== "fruitTaken" && m !== "berriesTaken" && m !== "grassCut")) marks.push({ k });
+      });
+      const total = SPECIES_KEYS.reduce((t, k) => t + sim.pop[k], 0);
+      let html = `<h3>Animals alive, day by day</h3><canvas class="chart" id="ch-pop"></canvas><div class="legend">` + SPECIES_KEYS.map((k) => `<span><i style="background:${SP_COLOR[k]}"></i>${SPECIES[k].name} ${sim.pop[k]}</span>`).join("") + `</div><p>${total} animals on the island now. A dashed line marks a day when you cut, burned, built, planted or killed.</p>`;
+      html += `<h3>What they live on</h3><canvas class="chart" id="ch-green"></canvas><div class="legend"><span><i style="background:#7fc24e"></i>Grass cover</span><span><i style="background:#f0a23c"></i>Fruit hanging</span><span><i style="background:#3f9a6a"></i>Trees and bushes</span><span><i style="background:#5cb8ee"></i>Ground moisture</span></div><p>Each line is a share of the most this island has had so far (grass and moisture: of full cover).</p>`;
+      const c = sim.count, bornNow = SPECIES_KEYS.map((k) => c.births[k]), y = hist[hist.length - 1];
+      html += `<h3>Births and deaths</h3><table class="rows"><tr><th></th><th>born today</th><th>died today</th><th>born yesterday</th><th>died yesterday</th></tr>`;
+      SPECIES_KEYS.forEach((k, n) => {
+        const d = (o) => Object.entries(o[k] || {}).map(([cs, v]) => v + " " + (cs === "player" ? "by you" : cs)).join(", ") || "0";
+        html += `<tr><td>${SPECIES[k].name}</td><td>${bornNow[n]}</td><td>${d(c.deaths)}</td><td>${y ? y.births[k] : 0}</td><td>${y ? d(y.deaths) : 0}</td></tr>`;
+      });
+      html += `</table><h3>Your marks on the island</h3>`;
+      const lines = [];
+      const today = markWords(sim.today);
+      if (today) lines.push(`<tr><td>Today</td><td>${today}</td></tr>`);
+      for (let k = hist.length - 1; k >= 0 && lines.length < 12; k--) {
+        const t = markWords(hist[k].you || {});
+        if (t) lines.push(`<tr><td>Day ${hist[k].day}</td><td>${t}</td></tr>`);
+      }
+      html += lines.length ? `<table class="rows">${lines.join("")}</table>` : `<p>Nothing yet. The island has not noticed you.</p>`;
+      body.innerHTML = html;
+      chart($("ch-pop"), SPECIES_KEYS.map((k) => ({ c: SP_COLOR[k], v: hist.map((s) => s.pop[k]) })), days, marks, "");
+      const top = (f) => Math.max(1, ...hist.map(f));
+      const mf = top((s) => s.fruit), mp = top((s) => s.trees + s.bushes);
+      chart($("ch-green"), [{ c: "#5cb8ee", v: hist.map((s) => s.moist * 100) }, { c: "#3f9a6a", v: hist.map((s) => (s.trees + s.bushes) / mp * 100) }, { c: "#f0a23c", v: hist.map((s) => s.fruit / mf * 100) }, { c: "#7fc24e", v: hist.map((s) => s.grass * 100) }], days, marks, "%");
+    } else if (tab === "map") {
+      body.innerHTML = `<h3>The island now</h3><canvas id="map"></canvas><div class="legend">` + SPECIES_KEYS.map((k) => `<span><i style="background:${SP_COLOR[k]}"></i>${SPECIES[k].name}</span>`).join("") + `<span><i style="background:#e23c3c;outline:2px solid #fff"></i>You</span></div><p>Green is grass, dark green is forest, brown is bare ground, black is burnt. Each dot is one animal.</p>`;
+      R.map(sim, $("map"));
+    }
+  }
+  function openTab(name) {
+    if (!started) return;
+    tab = name;
+    paused = !!name;
+    held = false;
+    stick.on = false;
+    $("stick").hidden = true;
+    $("sheet").hidden = !name;
+    if (name) {
+      sheet();
+      $("sheet-body").scrollTop = 0;
+    }
+    card();
+  }
+  $("sheet").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "sheet-x") return openTab(null);
+    if (b.dataset.tab) return openTab(b.dataset.tab);
+    if (b.dataset.use) {
+      const k = b.dataset.use, place = k === "campfire" || k === "shelter" || k === "fence" || k === "seed";
+      const ok = useItem(sim, k);
+      if (place || !ok) {
+        openTab(null);
+        if (sim.player.msg) toast(sim.player.msg);
+      } else sheet();
+    }
+    if (b.dataset.make) {
+      craft(sim, b.dataset.make);
+      sheet();
+      if (sim.player.msg) toast(sim.player.msg);
+    }
+  });
+  $("btn-bag").addEventListener("click", () => openTab("bag"));
+  $("btn-journal").addEventListener("click", () => openTab("journal"));
+  $("btn-sleep").addEventListener("click", () => {
+    if (started && !paused) {
+      if (!sleep(sim) && sim.player.msg) toast(sim.player.msg);
+    }
+  });
+  var actBtn = $("act");
+  function press() {
+    if (!started || paused) return;
+    const p = sim.player;
+    if (p.sleeping) {
+      wake(sim, "You wake");
+      return;
+    }
+    held = true;
+    if (!act(sim)) {
+      const t = findTarget(sim);
+      if (t && t.type === "none") toast(t.label);
+    }
+  }
+  actBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    actBtn.setPointerCapture(e.pointerId);
+    press();
+  });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) actBtn.addEventListener(ev, () => {
+    held = false;
+  });
+  view.addEventListener("pointerdown", (e) => {
+    if (!started || paused || stick.id !== -1) return;
+    view.setPointerCapture(e.pointerId);
+    stick.id = e.pointerId;
+    stick.x0 = e.clientX;
+    stick.y0 = e.clientY;
+    stick.x = 0;
+    stick.y = 0;
+    stick.on = false;
+    stick.t0 = performance.now();
+  });
+  view.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== stick.id) return;
+    const dx = e.clientX - stick.x0, dy = e.clientY - stick.y0, d = Math.hypot(dx, dy);
+    if (!stick.on && d > 12) {
+      stick.on = true;
+      const s = $("stick");
+      s.hidden = false;
+      s.style.left = stick.x0 + "px";
+      s.style.top = stick.y0 + "px";
+      if (sim.player.sleeping) wake(sim, "You wake");
+    }
+    if (stick.on) {
+      const m = Math.min(1, d / 46), f = d > 0 ? m / d : 0;
+      stick.x = dx * f;
+      stick.y = dy * f;
+      $("stick").firstElementChild.style.transform = "translate(" + (stick.x * 32).toFixed(0) + "px," + (stick.y * 32).toFixed(0) + "px)";
+    }
+  });
+  function release(e) {
+    if (e.pointerId !== stick.id) return;
+    const wasTap = !stick.on && performance.now() - stick.t0 < 400;
+    stick.id = -1;
+    stick.on = false;
+    stick.x = 0;
+    stick.y = 0;
+    $("stick").hidden = true;
+    if (wasTap && e.type === "pointerup") {
+      const r = view.getBoundingClientRect(), wpos = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+      R.selected = pick(wpos.x, wpos.y);
+      $("card").dataset.key = "";
+      card();
+    }
+  }
+  view.addEventListener("pointerup", release);
+  view.addEventListener("pointercancel", release);
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === " " || k.startsWith("arrow")) e.preventDefault();
+    if (!started) {
+      if (k === "enter" || k === " ") start();
+      return;
+    }
+    if (k === "escape") {
+      if (tab) openTab(null);
+      else {
+        R.selected = null;
+        card();
+      }
+      return;
+    }
+    if (k === "b") return openTab(tab === "bag" ? null : "bag");
+    if (k === "j") return openTab(tab === "journal" ? null : "journal");
+    if (k === "m") return openTab(tab === "map" ? null : "map");
+    if (tab || e.repeat) return;
+    if (k === " " || k === "e") return press();
+    if (k === "z") {
+      if (sim.player.sleeping) wake(sim, "You wake");
+      else if (!sleep(sim) && sim.player.msg) toast(sim.player.msg);
+      return;
+    }
+    keys.add(k);
+    if (sim.player.sleeping && (k.length === 1 || k.startsWith("arrow"))) wake(sim, "You wake");
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    keys.delete(k);
+    if (k === " " || k === "e") held = false;
+  });
+  window.addEventListener("blur", () => {
+    keys.clear();
+    held = false;
+  });
+  window.addEventListener("resize", () => R.resize());
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+  function start() {
+    if (started || start.busy) return;
+    start.busy = true;
+    $("start").disabled = true;
+    $("start-other").disabled = true;
+    let left = TICKS_PER_DAY;
+    const chunk = () => {
+      const t0 = performance.now();
+      while (left > 0 && performance.now() - t0 < 24) {
+        step(sim);
+        left--;
+      }
+      $("load").textContent = "The island is living its day before you wake: " + Math.round((1 - left / TICKS_PER_DAY) * 100) + "%";
+      if (left > 0) return setTimeout(chunk, 0);
+      const p = sim.player;
+      p.ghost = false;
+      p.hidden = false;
+      p.px = p.x;
+      p.py = p.y;
+      started = true;
+      paused = false;
+      start.busy = false;
+      lastDay = sim.day;
+      acc = 0;
+      $("cover").hidden = true;
+      $("start").disabled = false;
+      $("start-other").disabled = false;
+      toast("You wake on the beach. Find water first.", 5);
+    };
+    chunk();
+  }
+  $("start").addEventListener("click", start);
+  $("start-other").addEventListener("click", () => {
+    if (start.busy) return;
+    newIsland(2 + (Math.random() * 997 | 0));
+    start();
+  });
+  R.resize();
+  newIsland(1);
+  requestAnimationFrame(frame);
+  window.__island = { get sim() {
+    return sim;
+  }, get started() {
+    return started;
+  }, R, openTab, pick, press, step: (n) => {
+    for (let k = 0; k < n; k++) {
+      applyInput();
+      step(sim);
+    }
+  } };
+})();
+
+</script>
+</body>
+</html>

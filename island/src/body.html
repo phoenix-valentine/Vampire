@@ -1,0 +1,50 @@
+<div id="app">
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div id="top">
+      <div id="bars">
+        <div class="bar" id="b-hp"><span>Health</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-food"><span>Food</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-water"><span>Water</span><div class="track"><i class="fill"></i></div></div>
+        <div class="bar" id="b-rest"><span>Rest</span><div class="track"><i class="fill"></i></div></div>
+      </div>
+      <div id="clock"><b id="c-day">Day 1</b><span id="c-hour">07:00</span><span id="c-sky">Clear</span></div>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="card" hidden></div>
+    <div id="stick" hidden><i></i></div>
+    <div id="banner" hidden></div>
+    <div id="hand">In hand: <b id="h-tool">nothing</b></div>
+    <div id="right">
+      <button class="chip" id="btn-journal" type="button">Journal</button>
+      <button class="chip" id="btn-bag" type="button">Bag</button>
+      <button class="chip" id="btn-sleep" type="button">Sleep</button>
+      <button id="act" type="button" class="none">Nothing here</button>
+    </div>
+  </div>
+  <div id="sheet" hidden>
+    <header>
+      <button type="button" data-tab="bag">Bag</button>
+      <button type="button" data-tab="make">Make</button>
+      <button type="button" data-tab="journal">Journal</button>
+      <button type="button" data-tab="map">Map</button>
+      <button type="button" class="x" id="sheet-x">Close</button>
+    </header>
+    <div class="body" id="sheet-body"></div>
+  </div>
+  <div id="cover">
+    <div class="box">
+      <h1>Living Island</h1>
+      <p class="sub">A wild island that runs without you.</p>
+      <ul>
+        <li>Every animal moves only for a reason: food, water, sleep, a mate, its young, or fear.</li>
+        <li>Nothing appears from nowhere. Animals are born, plants grow from seeds in dung.</li>
+        <li>What you take, cut, kill or burn changes who eats and who starves. Tap any animal or plant to see its needs. The journal keeps the counts.</li>
+        <li>Touch: drag anywhere to walk, the round button acts on what is in front of you. Keys: WASD or arrows, Space to act, B bag, J journal, Z sleep.</li>
+      </ul>
+      <p class="load" id="load"></p>
+      <button class="go" id="start" type="button">Wake on the beach</button>
+      <button class="go alt" id="start-other" type="button">Try a different island</button>
+    </div>
+  </div>
+</div>
