@@ -5,6 +5,11 @@
 the Vampire plan below. This session worked on branch `claude/keen-pascal-2bqeyt`, the branch the
 session was given, not `claude/zealous-wright-tbdv02`. Nothing was published outside the repository.
 
+**2026-12-07: second Living Island prototype, `island2/`.** The owner played the first one and redirected:
+survival game first, ecosystem second (see `island2/README.md` for the notes and what was done).
+`island/` is kept as the first attempt. The owner asked for playable pages for both; they are private
+artifacts on the owner's account.
+
 **Paused by the owner on 2026-11-27. Do not resume until the owner asks.**
 The owner has given the verdict on v0.1.0 and asked for more. The plan below is decided; build it.
 

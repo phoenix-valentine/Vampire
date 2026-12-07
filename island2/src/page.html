@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Living Island: Castaway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The island"></canvas>
+
+<div id="hud">
+  <div id="stats" aria-label="Your condition"></div>
+  <div id="clock"></div>
+  <div id="goal" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<button id="mapBtn" type="button" aria-label="Open the map and journal"><canvas id="mini" width="96" height="96"></canvas><span>Map</span></button>
+
+<div id="bottom">
+  <div id="hint"></div>
+  <div id="resrow">
+    <div id="res"></div>
+    <button id="craftBtn" type="button">Craft</button>
+  </div>
+  <div id="hotbar" role="toolbar" aria-label="What you carry"></div>
+</div>
+
+<section id="craft" class="panel" hidden>
+  <header><h2>Craft</h2><button type="button" class="x" data-close="craft">Close</button></header>
+  <p class="cap">Sticks lie under trees and on beaches. Stones lie on rock and in stream beds. Pull grass for fibre.</p>
+  <div id="recipes"></div>
+</section>
+
+<section id="map" class="panel" hidden>
+  <header><h2>Map and journal</h2><button type="button" class="x" data-close="map">Close</button></header>
+  <canvas id="big" width="512" height="512"></canvas>
+  <p class="cap">Only ground you have walked is drawn. Numbers mark places you changed.</p>
+  <h3>What your hands have changed</h3>
+  <div id="journal"></div>
+  <h3>Field notes</h3>
+  <div id="notes" class="cap"></div>
+</section>
+
+<section id="start" class="modal">
+  <div class="card">
+    <h1>Living Island</h1>
+    <p class="lead">You wake on a beach. The island does not need you: water runs downhill, grass follows the water, goats follow the grass, and at dusk the leopard follows them. Stay alive, and watch what your hands change.</p>
+    <div id="helpText">
+      <h3>How to play</h3>
+      <ul>
+        <li><b>Move:</b> drag anywhere on the island, or use WASD or the arrow keys.</li>
+        <li><b>Act:</b> tap a thing or a tile. You walk there and do the sensible thing: pick it up, drink, pick fruit, chop, dig.</li>
+        <li><b>Carry:</b> the bar at the bottom is what you hold. Tap food a second time to eat it.</li>
+        <li><b>Craft</b> an axe first, then a fire and a lean-to before dark.</li>
+        <li>A day lasts fifteen minutes. Sleeping in a lean-to passes the night.</li>
+      </ul>
+    </div>
+    <button id="go" type="button" class="big"><b>Wake up</b></button>
+  </div>
+</section>
+
+<section id="dead" class="modal" hidden>
+  <div class="card">
+    <h1>You died</h1>
+    <p class="lead" id="deadText"></p>
+    <button id="again" type="button" class="big"><b>Wake again</b><span>The island went on without you. What you built is still there.</span></button>
+  </div>
+</section>
+<div id="sleeping" hidden>Sleeping. The island goes on.</div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

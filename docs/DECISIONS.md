@@ -23,3 +23,6 @@ One line per decision. Newest last.
 | 2026-11-27 | Build | If frames stay slow for 2 s the game draws fewer pixels | A phone that cannot keep up should lose sharpness, not smoothness | `watchSpeed` in `main.js` |
 | 2026-12-06 | Island | The Living Island prototype is a single web page in `island/`, not a Godot project | Playable at once on a phone; the rules sit in one screen-free file that can be ported | Port `island/src/sim.js` to Godot |
 | 2026-12-06 | Island | Leopards hold territories (about one per 700 land tiles) and breed only after a run of good hunting | Without it they emptied the island in every lab run | `thinkLeopard` in `island/src/sim.js` |
+| 2026-12-07 | Island | Second prototype `island2/` is a castaway survival game written from scratch; `island/` kept unchanged | Owner: participant not god, survival first, readable animals, long day | Delete `island2/` |
+| 2026-12-07 | Island | A day is 15 minutes, a year 6 days (3 wet, 3 dry) | Owner found a one-minute day far too short; other survival games run 8 to 24 minutes | `DAY` and `YEAR` in `island2/src/sim.js` |
+| 2026-12-07 | Island | Streams are cut into shallow valleys and water splits among lower neighbours | Without it a ditch missed the stream and a dam only turned it aside | `gen` and `stepWater` in `island2/src/sim.js` |

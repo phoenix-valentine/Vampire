@@ -1,0 +1,3298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Living Island: Castaway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #f3eedb; --ink-dim: #bdb69e; --panel: rgba(20, 27, 24, 0.88); --panel-solid: #18211d; --line: rgba(243, 238, 219, 0.2);
+  --sun: #f2c44d; --leaf: #86c96a; --water: #6bbbe0; --danger: #e56a4c; --meat: #e08a5a;
+  --display: "Pixelify Sans", "Courier New", ui-monospace, monospace;
+  --body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #17506e; color: var(--ink); font: 14px/1.35 var(--body); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
+button:disabled { opacity: 0.45; cursor: default; }
+h1, h2, h3 { font-family: var(--display); margin: 0; letter-spacing: 0.02em; text-wrap: balance; }
+h1 { font-size: 34px; color: var(--sun); } h2 { font-size: 20px; } h3 { font-size: 15px; margin-top: 14px; color: var(--leaf); }
+
+#hud { position: absolute; top: 8px; left: 8px; right: 116px; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; pointer-events: none; }
+#stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; width: min(100%, 300px); }
+.need { font-size: 10.5px; color: var(--ink-dim); white-space: nowrap; }
+.bar { height: 7px; background: rgba(243, 238, 219, 0.14); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+.bar i { display: block; height: 100%; border-radius: 3px; background: var(--leaf); }
+.bar i.warn { background: var(--sun); } .bar i.bad { background: var(--danger); }
+#clock { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font: 700 12.5px var(--body); font-variant-numeric: tabular-nums; }
+#goal { background: rgba(40, 34, 12, 0.9); border: 1px solid var(--sun); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; max-width: 330px; }
+#goal b { color: var(--sun); font-family: var(--display); font-weight: 500; }
+#toasts { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; max-width: 340px; }
+#toasts div { background: rgba(20, 27, 24, 0.84); border-left: 3px solid var(--ink-dim); padding: 3px 8px; border-radius: 0 5px 5px 0; font-size: 12.5px; transition: opacity 0.8s; }
+#toasts div.eco { border-left-color: var(--leaf); background: rgba(20, 40, 24, 0.9); }
+#toasts div.bad { border-left-color: var(--danger); }
+#toasts div.you { border-left-color: var(--water); }
+#mapBtn { position: absolute; top: 8px; right: 8px; padding: 3px; display: grid; gap: 1px; justify-items: center; font: 500 12px var(--display); }
+#mini { width: 96px; height: 96px; display: block; image-rendering: pixelated; border-radius: 3px; }
+
+#bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; max-width: 1100px; }
+#bottom > * { pointer-events: auto; }
+#hint { font-size: 12px; background: rgba(20, 27, 24, 0.74); border-radius: 5px; padding: 3px 8px; align-self: flex-start; pointer-events: none !important; }
+#hint:empty { display: none; }
+#resrow { display: flex; gap: 6px; align-items: stretch; }
+#res { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-variant-numeric: tabular-nums; flex: 1; min-width: 0; }
+#res b { font-weight: 700; }
+#craftBtn { font: 700 15px var(--display); min-height: 40px; min-width: 76px; background: #2a3a2f; border-color: var(--leaf); }
+#hotbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#hotbar::-webkit-scrollbar { display: none; }
+#hotbar button { flex: 0 0 auto; min-width: 54px; min-height: 46px; padding: 4px 7px; font: 500 13px var(--display); display: grid; gap: 0; justify-items: center; align-content: center; line-height: 1.15; }
+#hotbar button small { font: 11px var(--body); color: var(--ink-dim); }
+#hotbar button.on { background: var(--sun); color: #1b1608; border-color: var(--sun); font-weight: 700; }
+#hotbar button.on small { color: #3b300c; }
+
+.panel { position: absolute; left: 8px; right: 8px; top: 8px; max-width: 540px; margin: 0 auto; max-height: calc(100% - 16px); overflow-y: auto; background: var(--panel-solid); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); touch-action: pan-y; z-index: 5; }
+.panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.panel canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; border-radius: 4px; }
+.cap { color: var(--ink-dim); font-size: 12px; margin: 3px 0 8px; }
+.recipe { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.recipe b { font: 500 16px var(--display); color: var(--sun); }
+.recipe p { margin: 0; grid-column: 1; color: var(--ink-dim); font-size: 12.5px; }
+.recipe .cost { font-size: 12.5px; } .recipe .cost .no { color: var(--danger); }
+.recipe button { grid-row: 1 / span 3; grid-column: 2; min-height: 44px; min-width: 64px; font: 700 14px var(--display); }
+.site { border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
+.site b { font: 500 15px var(--display); color: var(--sun); }
+.site span { color: var(--ink-dim); font-size: 12px; }
+.site ul { margin: 3px 0 0; padding-left: 18px; } .site li { margin-bottom: 2px; }
+.site .counts { color: var(--ink-dim); font-size: 12px; margin-top: 2px; }
+
+.modal { position: absolute; inset: 0; background: rgba(8, 18, 24, 0.74); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; touch-action: pan-y; z-index: 6; }
+.card { background: var(--panel-solid); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 16px; max-width: 480px; width: 100%; margin: auto 0; }
+.lead { font-size: 15px; margin: 8px 0 12px; }
+.big { text-align: left; padding: 11px 13px; display: grid; gap: 2px; background: #223029; width: 100%; margin-top: 12px; }
+.big b { font: 700 19px var(--display); color: var(--sun); } .big span { color: var(--ink-dim); font-size: 13px; }
+#helpText ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-dim); font-size: 13.5px; } #helpText li { margin-bottom: 4px; } #helpText b { color: var(--ink); }
+#sleeping { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 500 20px var(--display); color: var(--ink); background: rgba(8, 12, 30, 0.7); padding: 10px 18px; border-radius: 8px; pointer-events: none; }
+@media (min-width: 700px) { #hud { right: 130px; } }
+
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The island"></canvas>
+
+<div id="hud">
+  <div id="stats" aria-label="Your condition"></div>
+  <div id="clock"></div>
+  <div id="goal" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<button id="mapBtn" type="button" aria-label="Open the map and journal"><canvas id="mini" width="96" height="96"></canvas><span>Map</span></button>
+
+<div id="bottom">
+  <div id="hint"></div>
+  <div id="resrow">
+    <div id="res"></div>
+    <button id="craftBtn" type="button">Craft</button>
+  </div>
+  <div id="hotbar" role="toolbar" aria-label="What you carry"></div>
+</div>
+
+<section id="craft" class="panel" hidden>
+  <header><h2>Craft</h2><button type="button" class="x" data-close="craft">Close</button></header>
+  <p class="cap">Sticks lie under trees and on beaches. Stones lie on rock and in stream beds. Pull grass for fibre.</p>
+  <div id="recipes"></div>
+</section>
+
+<section id="map" class="panel" hidden>
+  <header><h2>Map and journal</h2><button type="button" class="x" data-close="map">Close</button></header>
+  <canvas id="big" width="512" height="512"></canvas>
+  <p class="cap">Only ground you have walked is drawn. Numbers mark places you changed.</p>
+  <h3>What your hands have changed</h3>
+  <div id="journal"></div>
+  <h3>Field notes</h3>
+  <div id="notes" class="cap"></div>
+</section>
+
+<section id="start" class="modal">
+  <div class="card">
+    <h1>Living Island</h1>
+    <p class="lead">You wake on a beach. The island does not need you: water runs downhill, grass follows the water, goats follow the grass, and at dusk the leopard follows them. Stay alive, and watch what your hands change.</p>
+    <div id="helpText">
+      <h3>How to play</h3>
+      <ul>
+        <li><b>Move:</b> drag anywhere on the island, or use WASD or the arrow keys.</li>
+        <li><b>Act:</b> tap a thing or a tile. You walk there and do the sensible thing: pick it up, drink, pick fruit, chop, dig.</li>
+        <li><b>Carry:</b> the bar at the bottom is what you hold. Tap food a second time to eat it.</li>
+        <li><b>Craft</b> an axe first, then a fire and a lean-to before dark.</li>
+        <li>A day lasts fifteen minutes. Sleeping in a lean-to passes the night.</li>
+      </ul>
+    </div>
+    <button id="go" type="button" class="big"><b>Wake up</b></button>
+  </div>
+</section>
+
+<section id="dead" class="modal" hidden>
+  <div class="card">
+    <h1>You died</h1>
+    <p class="lead" id="deadText"></p>
+    <button id="again" type="button" class="big"><b>Wake again</b><span>The island went on without you. What you built is still there.</span></button>
+  </div>
+</section>
+<div id="sleeping" hidden>Sleeping. The island goes on.</div>
+<script>
+(() => {
+  // src/sim.js
+  var W = 256;
+  var H = 256;
+  var N = W * H;
+  var DAY = 9e3;
+  var YEAR = 6;
+  var NB4 = [-1, 1, -W, W];
+  var NB8 = [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1];
+  var INF = 65535;
+  var CELL = 4;
+  var FW = W / CELL;
+  var RG = 16;
+  var RW = W / RG;
+  var SP = {
+    goat: { walk: 0.11, run: 0.4, sense: 7, pSense: 5.5, hp: 100, life: 24, adult: 3, gest: 2, cool: 9, hungerDays: 1.1, thirstDays: 1, meat: 5, spread: 4.5, range: 26, minFood: 0.2, split: 9 },
+    pig: { walk: 0.1, run: 0.4, sense: 6.5, pSense: 4.5, hp: 120, life: 20, adult: 3, gest: 1.5, cool: 5, hungerDays: 1.2, thirstDays: 0.9, meat: 6, spread: 2, range: 22, minFood: 0.3, split: 2 },
+    monkey: { walk: 0.12, run: 0.44, sense: 8, pSense: 4.5, hp: 60, life: 30, adult: 4, gest: 2, cool: 5, hungerDays: 1.2, thirstDays: 1.1, meat: 2, spread: 4, range: 18, minFood: 0.5, split: 10 },
+    leopard: { walk: 0.1, run: 0.55, sense: 13, pSense: 0, hp: 160, life: 40, adult: 6, gest: 3, cool: 8, hungerDays: 2.6, thirstDays: 1.2, meat: 4, spread: 0, range: 55 }
+  };
+  var NAMES = { goat: "goat", pig: "wild pig", monkey: "monkey", leopard: "leopard" };
+  var PL = {
+    guava: { need: 0.15, drought: 190, grow: 2, max: 4, perDay: 2.2, wetOnly: true, sprout: 0.05, shade: 0, life: 30, wood: 1, chop: 2, hum: 0.3 },
+    fig: { need: 0.3, drought: 300, grow: 4, max: 8, perDay: 3, sprout: 0.04, shade: 2, life: 90, wood: 5, chop: 6, hum: 1 },
+    palm: { need: 0, drought: 1e9, grow: 3, max: 3, perDay: 0.8, sprout: 0.03, shade: 1, life: 60, wood: 3, chop: 4, hum: 0.4 }
+  };
+  var FRUIT = { guava: "guava", fig: "fig", palm: "coconut" };
+  var SEEDOF = { guava: "guava", fig: "fig", coconut: "palm" };
+  var FOOD = {
+    guava: { hunger: 14, thirst: 4, seed: "seed_guava", say: "Sweet. You keep the seeds." },
+    fig: { hunger: 16, thirst: 3, seed: "seed_fig", say: "You keep the seeds." },
+    coconut: { hunger: 14, thirst: 18 },
+    meat: { hunger: 12, hp: -8, say: "Raw meat sits badly. Cook it on a fire." },
+    cooked: { hunger: 42, hp: 6 }
+  };
+  var RECIPES = [
+    { id: "axe", name: "Stone axe", cost: { wood: 2, stone: 2, fiber: 2 }, tool: true, text: "Fells bushes and trees for wood." },
+    { id: "fire", name: "Campfire", cost: { wood: 3, stone: 2 }, text: "Light, cooked meat, and leopards keep away. Dry grass beside it can catch." },
+    { id: "shelter", name: "Lean-to", cost: { wood: 4, fiber: 6 }, text: "Sleep through the night. You wake here if you die." },
+    { id: "shovel", name: "Digging stick", cost: { wood: 2, stone: 1 }, tool: true, text: "Dig a tile lower and carry the earth away. Water finds the ditch. Set the earth down to build a dam." },
+    { id: "spear", name: "Spear", cost: { wood: 2, stone: 1, fiber: 2 }, tool: true, text: "Throw it at an animal up to five steps away." },
+    { id: "shell", name: "Water shell", cost: { coconut: 1 }, tool: true, text: "Carries three drinks. Pour it on a plant in the dry season." },
+    { id: "torch", name: "Torch", cost: { wood: 1, fiber: 2 }, tool: true, text: "Light to walk by at night. It can set dry grass alight." },
+    { id: "fence", name: "Fence x3", cost: { wood: 2 }, gives: 3, text: "Animals cannot pass. Keeps goats off young plants." }
+  ];
+  var TELL = {
+    ditch: [
+      ["flood", 2, "Water is running into your ditch."],
+      ["wet", 8, "The soil along your ditch is turning dark and wet."],
+      ["green", 8, "Grass is coming up green along your ditch."],
+      ["green", 40, "Your ditch has drawn a green strip through the dry ground."],
+      ["drink", 1, "A {sp} came to drink at your ditch.", "flood", 2],
+      ["eat", 1, "A {sp} is feeding on what your ditch watered.", "green", 8],
+      ["sprout", 1, "A seedling came up in the wet soil by your ditch."],
+      ["dry", 6, "The old stream bed below your ditch is running dry."],
+      ["wither", 12, "Grass along the old stream is yellowing. Your ditch took its water."]
+    ],
+    dam: [
+      ["flood", 5, "Water is backing up behind your dam."],
+      ["flood", 28, "A pond has formed behind your dam."],
+      ["dry", 6, "Below your dam the stream has stopped."],
+      ["wither", 12, "Grass below your dam is dying of thirst."],
+      ["drink", 1, "A {sp} came to drink at your pond.", "flood", 5],
+      ["thirst", 1, "A {sp} died of thirst below your dam."],
+      ["green", 12, "The banks of your pond are turning green.", "flood", 5]
+    ],
+    fire: [
+      ["burn", 12, "Your fire is spreading through the dry grass."],
+      ["burn", 120, "The fire you lit has burned a wide scar."],
+      ["killed", 1, "A {sp} died in your fire."],
+      ["green", 12, "New grass is coming up through the ash of your fire."],
+      ["eat", 3, "A {sp} has come to graze the fresh growth on your burn.", "green", 12],
+      ["sprout", 2, "Seedlings are rising from the ash."]
+    ],
+    cut: [
+      ["wither", 6, "Without the shade of the trees you felled, the ground is drying out."],
+      ["green", 10, "Grass is taking the clearing you cut."],
+      ["hunger", 1, "A {sp} starved near the trees you felled."]
+    ],
+    plant: [
+      ["grown", 1, "What you planted has grown up."],
+      ["fruit", 1, "Your planting is bearing fruit."],
+      ["eatmine", 1, "A {sp} is eating the fruit of a plant you grew."],
+      ["nibbled", 1, "A goat ate one of your seedlings. A fence would stop it."],
+      ["sprout", 1, "Your planting is seeding itself: a new seedling came up nearby.", "fruit", 1],
+      ["dead", 1, "A plant of yours died of drought."]
+    ],
+    camp: [
+      ["firefear", 1, "A leopard turned away from the light of your fire."],
+      ["avoid", 2, "A {sp} bolted when it came near your camp."],
+      ["tall", 30, "Grazers keep clear of your camp now. The grass around it is growing tall.", "avoid", 2],
+      ["burn", 3, "Your campfire set the dry grass alight."]
+    ],
+    hunt: [
+      ["tall", 20, "With fewer mouths here, the grass where you hunted is growing tall."]
+    ]
+  };
+  var SITE_NAME = { ditch: "Your ditch", dam: "Your dam", fire: "Your burn", cut: "Your clearing", plant: "Your planting", camp: "Your camp", hunt: "Your hunting ground" };
+  function mulberry32(a) {
+    return function() {
+      a |= 0;
+      a = a + 1831565813 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function makeNoise(rng) {
+    const G = 64, g = new Float32Array(G * G);
+    for (let i = 0; i < g.length; i++) g[i] = rng();
+    const s = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      const a = g[(yi & 63) * G + (xi & 63)], b = g[(yi & 63) * G + (xi + 1 & 63)];
+      const c = g[(yi + 1 & 63) * G + (xi & 63)], d = g[(yi + 1 & 63) * G + (xi + 1 & 63)];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    };
+    return (x, y) => {
+      let f = 0, amp = 0.5, sum = 0;
+      for (let o = 0; o < 4; o++) {
+        f += s(x, y) * amp;
+        sum += amp;
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        amp *= 0.5;
+      }
+      return f / sum;
+    };
+  }
+  var clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  var sstep = (k) => {
+    k = clamp(k, 0, 1);
+    return k * k * (3 - 2 * k);
+  };
+  var Sim = class {
+    constructor(seed = 1) {
+      this.seed = seed;
+      this.rng = mulberry32(seed * 7919 + 13);
+      const f = () => new Float32Array(N), u = () => new Uint8Array(N);
+      this.h = f();
+      this.water = f();
+      this.wv = f();
+      this.dw = f();
+      this.moist = f();
+      this.fert = f();
+      this.fert0 = f();
+      this.bias = f();
+      this.grass = f();
+      this.gh = f();
+      this.sea = u();
+      this.sand = u();
+      this.rock = u();
+      this.shade = u();
+      this.st = u();
+      this.burn = u();
+      this.ash = u();
+      this.dung = u();
+      this.rooted = u();
+      this.block = u();
+      this.dug = u();
+      this.seen = u();
+      this.site = new Uint16Array(N);
+      this.wdist = new Uint16Array(N);
+      this.queue = new Int32Array(N);
+      this.objAt = new Int32Array(N).fill(-1);
+      this.objs = [];
+      this.free = [];
+      this.fear = new Float32Array(FW * FW);
+      this.hum = new Float32Array(RW * RW);
+      this.landList = [];
+      this.sandList = [];
+      this.springs = [];
+      this.lakes = [];
+      this.storms = [];
+      this.plants = [];
+      this.fires = [];
+      this.burning = [];
+      this.animals = [];
+      this.groups = [];
+      this.leopards = [];
+      this.sites = [];
+      this.out = [];
+      this.nextId = 1;
+      this.shadeDirty = true;
+      this.stats = { born: {}, died: {}, kills: 0, sprouts: 0, burned: 0 };
+      this.goal = { drank: 0, wood: 0, stone: 0, fiber: 0, ate: 0, slept: 0 };
+      this.tick = Math.round(DAY / 24);
+      this.player = {
+        x: 0,
+        y: 0,
+        hp: 100,
+        hunger: 25,
+        thirst: 30,
+        energy: 100,
+        held: "hand",
+        shell: 0,
+        cd: 0,
+        face: 1,
+        asleep: false,
+        dead: false,
+        moving: false,
+        tools: { hand: true },
+        inv: { wood: 0, stone: 0, fiber: 0, guava: 0, fig: 0, coconut: 0, meat: 0, cooked: 0, earth: 0, seed_guava: 0, seed_fig: 0, fire: 0, fence: 0, shelter: 0 },
+        spawn: null,
+        hurtT: 0
+      };
+      this.setClock();
+      this.gen();
+    }
+    setClock() {
+      const d = this.tick / DAY, fr = d - Math.floor(d);
+      this.dayNum = Math.floor(d) + 1;
+      this.hour = (fr * 24 + 6) % 24;
+      const hr = this.hour;
+      this.night = hr >= 21 || hr < 4.5 ? 1 : hr >= 19 ? sstep((hr - 19) / 2) : hr < 6.5 ? 1 - sstep((hr - 4.5) / 2) : 0;
+      const sd = (d + 2) % YEAR;
+      this.dry = sd < 3 ? 0 : sd < 4 ? sstep(sd - 3) : sd < 5.5 ? 1 : 1 - sstep((sd - 5.5) / 0.5);
+      this.season = sd < 3 ? "Wet season" : "Dry season";
+    }
+    // ---------- making the island ----------
+    gen() {
+      const rng = this.rng, noise = makeNoise(rng), { h, sea, sand, rock, moist, fert, fert0, bias } = this;
+      const mx = W * 0.42 + (rng() - 0.5) * 12, my = H * 0.5 + (rng() - 0.5) * 16;
+      this.peak = { x: mx, y: my };
+      const ox = rng() * 40, oy = rng() * 40;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const nx = (x - W / 2 + 0.5) / (W / 2), ny = (y - H / 2 + 0.5) / (H / 2), d = Math.hypot(nx, ny);
+        const n = noise(x / 60 + ox, y / 60 + oy), n2 = noise(x / 18 + 70 + ox, y / 18 + 70 + oy), n3 = noise(x / 9 + 150, y / 9 + 150);
+        const e = 0.56 + (n - 0.5) * 1.5 + (n2 - 0.5) * 0.28 - Math.pow(d, 2.6) * 0.95;
+        const m = Math.exp(-((x - mx) ** 2 + (y - my) ** 2) / (2 * 28 * 28));
+        let hh = e * 8 + m * 9;
+        if (hh > 0) hh = hh * 0.85 + 0.12;
+        if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) hh = -3;
+        h[i] = hh;
+        const k = clamp((x + (n2 - 0.5) * 80 - (mx + 14)) / 48, 0, 1);
+        bias[i] = 1 - 0.86 * k * k * (3 - 2 * k);
+        fert0[i] = 0.18 + 0.3 * noise(x / 14 + 200, y / 14 + 200);
+        fert[i] = fert0[i];
+        if (hh > 9.5 || hh > 2.5 && n3 > 0.74) rock[i] = 1;
+      }
+      const q = this.queue;
+      let qh = 0, qt = 0;
+      sea[0] = 1;
+      q[qt++] = 0;
+      while (qh < qt) {
+        const i = q[qh++], x = i % W, y = i / W | 0;
+        for (let k = 0; k < 4; k++) {
+          const xx = x + (k === 0 ? -1 : k === 1 ? 1 : 0), yy = y + (k === 2 ? -1 : k === 3 ? 1 : 0);
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const j = yy * W + xx;
+          if (!sea[j] && h[j] < 0) {
+            sea[j] = 1;
+            q[qt++] = j;
+          }
+        }
+      }
+      for (let i = 0; i < N; i++) if (!sea[i] && h[i] < 0.05) h[i] = 0.05;
+      for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
+        const i = y * W + x;
+        if (sea[i]) {
+          rock[i] = 0;
+          continue;
+        }
+        let near = false;
+        for (let dy = -3; dy <= 3 && !near; dy++) for (let dx = -3; dx <= 3; dx++) if (sea[i + dy * W + dx]) {
+          near = true;
+          break;
+        }
+        if (near && h[i] < 0.9) {
+          sand[i] = 1;
+          rock[i] = 0;
+          this.sandList.push(i);
+        }
+        this.landList.push(i);
+        moist[i] = sand[i] ? 0.05 : bias[i] * 0.6;
+      }
+      this.drain();
+      const a0 = rng() * Math.PI * 2, cut = new Float32Array(N), lakeSpots = [];
+      for (let k = 0; k < 4; k++) {
+        const a = a0 + k * Math.PI * 2 / 4 + (rng() - 0.5) * 0.5, r = 12 + rng() * 6;
+        const x = Math.round(mx + Math.cos(a) * r), y = Math.round(my + Math.sin(a) * r);
+        this.springs.push(y * W + x);
+        const path = [];
+        for (let i = y * W + x, n = 0; n < 400 && !sea[i]; n++) {
+          path.push(i);
+          let best2 = i;
+          for (const d of NB4) if (h[i + d] < h[best2]) best2 = i + d;
+          if (best2 === i) break;
+          i = best2;
+        }
+        for (const j of path) {
+          const k2 = Math.min(1, h[j] / 1.2);
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const r2 = Math.max(Math.abs(dx), Math.abs(dy)), jj = j + dy * W + dx;
+            cut[jj] = Math.max(cut[jj], (r2 === 0 ? 0.6 : r2 === 1 ? 0.35 : 0.15) * k2);
+          }
+        }
+        const c = path[Math.floor(path.length * (0.3 + rng() * 0.3))];
+        if (c === void 0 || path.length < 24) continue;
+        lakeSpots.push([c, 3.5 + rng() * 2]);
+        this.lakes.push({ x: c % W, y: c / W | 0 });
+      }
+      for (let i = 0; i < N; i++) if (cut[i] && !sea[i]) {
+        h[i] = Math.max(0.03, h[i] - cut[i]);
+        if (cut[i] > 0.3) rock[i] = 0;
+      }
+      for (const [c, lr] of lakeSpots) for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+        const j = c + dy * W + dx, dd = Math.hypot(dx, dy) / lr;
+        if (dd < 1 && !sea[j] && !sand[j]) {
+          h[j] = Math.max(0.08, h[j] - 1.6 * (1 - dd * dd));
+          rock[j] = 0;
+        }
+      }
+      for (let k = 0; k < 4200; k++) {
+        this.stepWater(k < 2800 ? 3 : 1);
+        if (k % 6 === 0) this.stepMoist();
+      }
+      for (const i of this.landList) if (!sand[i]) moist[i] = Math.max(moist[i], bias[i] * 0.85);
+      this.computeWaterDist();
+      for (const i of this.landList) {
+        if (sand[i] || rock[i] || this.water[i] > 0.02) continue;
+        if (moist[i] > 0.2) {
+          this.grass[i] = 0.4 + 0.5 * rng();
+          this.gh[i] = 1;
+        }
+      }
+      const groves = [];
+      for (let tries = 0; tries < 4e3 && groves.length < 10; tries++) {
+        const i = this.landList[rng() * this.landList.length | 0], x = i % W, y = i / W | 0;
+        if (this.wdist[i] < 2 || this.wdist[i] > 7 || sand[i] || rock[i] || bias[i] < 0.25) continue;
+        if (groves.some((g) => Math.hypot(g.x - x, g.y - y) < 30)) continue;
+        groves.push({ x, y });
+        const n = 4 + (rng() * 4 | 0);
+        for (let k = 0, t = 0; k < n && t < 60; t++) {
+          const xx = x + Math.round((rng() - 0.5) * 12), yy = y + Math.round((rng() - 0.5) * 12);
+          if (this.canPlant(yy * W + xx, "fig", 2)) {
+            this.addPlant("fig", xx, yy, 0.75 + rng() * 0.25).fruit = rng() * 6;
+            k++;
+          }
+        }
+      }
+      this.groves = groves;
+      this.scatter("fig", 14, (i) => this.wdist[i] >= 1 && this.wdist[i] <= 5, 3);
+      this.scatter("guava", 300, (i) => moist[i] > 0.45, 2);
+      this.scatter("palm", 130, (i) => sand[i] === 1, 2);
+      for (let k = 0; k < 520; k++) {
+        const i = this.landList[rng() * this.landList.length | 0];
+        if (this.objAt[i] >= 0 || this.water[i] > 0.3) continue;
+        if (rock[i] ? rng() < 0.5 : this.water[i] > 4e-3 ? rng() < 0.8 : rng() < 0.12) this.addObj({ k: "stone" }, i);
+      }
+      for (const i of this.landList) if (this.water[i] > 4e-3 && this.water[i] < 0.2 && rng() < 0.22) this.dropNear(i, { k: "stone" }, 2);
+      for (const p of this.plants.slice()) if (p.k !== "guava" && rng() < 0.8) this.dropNear(p.i, { k: "stick" }, 3);
+      for (let k = 0; k < 160; k++) {
+        const i = this.sandList[rng() * this.sandList.length | 0];
+        if (this.objAt[i] < 0) this.addObj({ k: "stick" }, i);
+      }
+      this.refreshShade();
+      const place = (sp, groupsN, size, ok, gap) => {
+        for (let g = 0, t = 0; g < groupsN && t < 6e3; t++) {
+          const i = this.landList[rng() * this.landList.length | 0], x = i % W, y = i / W | 0;
+          if (!ok(i) || this.wdist[i] > 30) continue;
+          if (this.groups.some((o) => Math.hypot(o.hx - x, o.hy - y) < (o.sp === sp ? gap : 16))) continue;
+          const grp = this.newGroup(sp, x, y);
+          const n = typeof size === "function" ? size() : size;
+          for (let k = 0; k < n; k++) {
+            const a = this.spawn(sp, grp, x + (rng() - 0.5) * 5, y + (rng() - 0.5) * 5, SP[sp].adult * (0.4 + rng() * 3));
+            if (sp === "pig" && k > 0) {
+              a.age = rng() * 1.2;
+              a.mom = grp.members[0].id;
+            }
+          }
+          g++;
+        }
+      };
+      place("monkey", 3, () => 5 + (rng() * 3 | 0), (i) => this.shade[i] === 1 && this.bias[i] > 0.4, 50);
+      place("goat", 5, () => 5 + (rng() * 3 | 0), (i) => this.grass[i] > 0.4 && !this.shade[i] && this.h[i] > 1.2, 45);
+      place("pig", 9, () => 1 + (rng() * 3 | 0), (i) => moist[i] > 0.55 && this.wdist[i] < 8 && this.water[i] < 0.05 && !sand[i], 26);
+      place("leopard", 3, 1, (i) => this.grass[i] > 0.2 && this.h[i] > 2, 62);
+      let best = this.sandList[0], bs = 1e9;
+      for (const i of this.sandList) {
+        if (this.water[i] > 3e-3 || this.wdist[i] === INF) continue;
+        let nearL = false;
+        for (const l of this.leopards) if (Math.hypot(l.x - i % W, l.y - (i / W | 0)) < 45) nearL = true;
+        const s = this.wdist[i] + (nearL ? 40 : 0) + rng() * 3 + (this.wdist[i] < 4 ? 8 : 0) + (this.bias[i] < 0.55 ? 25 : 0);
+        if (s < bs) {
+          bs = s;
+          best = i;
+        }
+      }
+      this.player.x = best % W + 0.5;
+      this.player.y = (best / W | 0) + 0.5;
+      this.player.spawn = { x: this.player.x, y: this.player.y };
+      for (let k = 0; k < 5; k++) {
+        this.dropNear(best, { k: "stick" }, 6);
+        this.dropNear(best, { k: "stone" }, 7);
+      }
+      let fruitNear = false;
+      for (const p of this.plants) if (p.k === "guava" && p.size >= 0.8 && Math.hypot(p.x - this.player.x, p.y - this.player.y) < 10) {
+        fruitNear = true;
+        p.fruit = Math.max(p.fruit, 3);
+      }
+      for (let t = 0; t < 300 && !fruitNear; t++) {
+        const x = best % W + Math.round((rng() - 0.5) * 18), y = (best / W | 0) + Math.round((rng() - 0.5) * 18);
+        if (this.canPlant(y * W + x, "guava", 1)) {
+          this.addPlant("guava", x, y, 1).fruit = 3;
+          fruitNear = true;
+        }
+      }
+      for (let i = 0; i < N; i++) this.st[i] = this.flags(i);
+      this.reveal();
+    }
+    drain() {
+      const { h, sea } = this, done = new Uint8Array(N), heap = [];
+      const push = (i) => {
+        let k = heap.length;
+        heap.push(i);
+        while (k > 0) {
+          const p = k - 1 >> 1;
+          if (h[heap[p]] <= h[heap[k]]) break;
+          const t = heap[p];
+          heap[p] = heap[k];
+          heap[k] = t;
+          k = p;
+        }
+      };
+      const pop = () => {
+        const top = heap[0], last2 = heap.pop();
+        if (heap.length) {
+          heap[0] = last2;
+          for (let k = 0; ; ) {
+            const l = 2 * k + 1, r = l + 1;
+            let m = k;
+            if (l < heap.length && h[heap[l]] < h[heap[m]]) m = l;
+            if (r < heap.length && h[heap[r]] < h[heap[m]]) m = r;
+            if (m === k) break;
+            const t = heap[m];
+            heap[m] = heap[k];
+            heap[k] = t;
+            k = m;
+          }
+        }
+        return top;
+      };
+      for (let y = 1; y < H - 1; y++) for (let i = y * W + 1, e = y * W + W - 1; i < e; i++) {
+        if (sea[i]) {
+          done[i] = 1;
+          continue;
+        }
+        if (sea[i - 1] || sea[i + 1] || sea[i - W] || sea[i + W]) {
+          done[i] = 1;
+          push(i);
+        }
+      }
+      for (let i = 0; i < N; i++) if (sea[i]) done[i] = 1;
+      while (heap.length) {
+        const i = pop();
+        for (const d of NB4) {
+          const j = i + d;
+          if (done[j]) continue;
+          done[j] = 1;
+          if (h[j] < h[i] + 0.03) h[j] = h[i] + 0.03;
+          push(j);
+        }
+      }
+    }
+    scatter(type, count, ok, gap) {
+      const L = type === "palm" ? this.sandList : this.landList, rng = this.rng;
+      for (let n = 0, t = 0; n < count && t < count * 40; t++) {
+        const i = L[rng() * L.length | 0];
+        if (!ok(i) || !this.canPlant(i, type, gap)) continue;
+        const p = this.addPlant(type, i % W, i / W | 0, 0.3 + rng() * 0.7);
+        p.fruit = p.size > 0.8 ? rng() * PL[type].max * 0.7 : 0;
+        p.age = rng() * PL[type].life * 0.6;
+        n++;
+      }
+    }
+    // ---------- things that sit on a tile ----------
+    addObj(o, i) {
+      if (this.objAt[i] >= 0) return null;
+      const id = this.free.length ? this.free.pop() : this.objs.length;
+      o.i = i;
+      o.x = i % W;
+      o.y = i / W | 0;
+      o.id = id;
+      this.objs[id] = o;
+      this.objAt[i] = id;
+      return o;
+    }
+    delObj(o) {
+      if (!o || this.objs[o.id] !== o) return;
+      this.objs[o.id] = null;
+      this.objAt[o.i] = -1;
+      this.free.push(o.id);
+      if (PL[o.k]) {
+        const k = this.plants.indexOf(o);
+        if (k >= 0) this.plants.splice(k, 1);
+        this.shadeDirty = true;
+      }
+      if (o.k === "fire") {
+        const k = this.fires.indexOf(o);
+        if (k >= 0) this.fires.splice(k, 1);
+      }
+      if (o.k === "fence" || o.k === "shelter") this.block[o.i] = 0;
+      o.gone = true;
+    }
+    dropNear(i, o, r) {
+      for (let t = 0; t < 8; t++) {
+        const j = i + Math.round((this.rng() - 0.5) * 2 * r) + Math.round((this.rng() - 0.5) * 2 * r) * W;
+        if (j > W && j < N - W && !this.sea[j] && this.objAt[j] < 0 && this.water[j] < 0.2) return this.addObj(o, j);
+      }
+      return null;
+    }
+    canPlant(i, type, gap) {
+      if (i < 3 * W || i >= N - 3 * W || this.sea[i] || this.rock[i] || this.objAt[i] >= 0 || this.water[i] > 0.02) return false;
+      if (type !== "palm" && this.sand[i]) return false;
+      const x = i % W, y = i / W | 0;
+      for (let dy = -gap; dy <= gap; dy++) for (let dx = -gap; dx <= gap; dx++) {
+        const o = this.objs[this.objAt[(y + dy) * W + x + dx]];
+        if (o && PL[o.k]) return false;
+      }
+      return true;
+    }
+    addPlant(type, x, y, size) {
+      const p = this.addObj({ k: type, size, fruit: 0, age: 0, dryT: 0, chop: 0, mine: false }, y * W + x);
+      if (p) {
+        this.plants.push(p);
+        this.shadeDirty = true;
+        this.grass[p.i] *= 0.5;
+      }
+      return p;
+    }
+    trySprout(i, type, chance) {
+      if (this.rng() > chance || !this.canPlant(i, type, 1)) return null;
+      if (type !== "palm" && this.moist[i] < PL[type].need + 0.05) return null;
+      let near = 0;
+      const x = i % W, y = i / W | 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const o = this.objs[this.objAt[(y + dy) * W + x + dx]];
+        if (o && PL[o.k]) near++;
+      }
+      if (near >= 5) return null;
+      const p = this.addPlant(type, x, y, 0.05);
+      if (p) {
+        this.stats.sprouts++;
+        this.ev(i, "sprout");
+      }
+      return p;
+    }
+    refreshShade() {
+      this.shadeDirty = false;
+      this.shade.fill(0);
+      this.hum.fill(0);
+      for (const p of this.plants) {
+        if (p.size < 0.6) continue;
+        const P = PL[p.k], r = P.shade;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) this.shade[p.i + dy * W + dx] = 1;
+        this.hum[(p.y / RG | 0) * RW + (p.x / RG | 0)] += P.hum / 14;
+      }
+      for (let k = 0; k < this.hum.length; k++) if (this.hum[k] > 1) this.hum[k] = 1;
+    }
+    // ---------- water (law 1): each tile shares its water among its lower neighbours, most to the steepest ----------
+    stepWater(mul) {
+      const { h, water, sea, dw, wv } = this;
+      const flow = 0.02 * mul * (1 - 0.45 * this.dry);
+      for (const s of this.springs) water[s] += flow;
+      dw.fill(0);
+      for (let y = 1; y < H - 1; y++) {
+        for (let i = y * W + 1, e = y * W + W - 1; i < e; i++) {
+          const w = water[i];
+          if (w <= 0) continue;
+          if (sea[i]) {
+            water[i] = 0;
+            continue;
+          }
+          const s = h[i] + w;
+          let a = s - (sea[i - 1] ? 0 : h[i - 1] + water[i - 1]), b = s - (sea[i + 1] ? 0 : h[i + 1] + water[i + 1]);
+          let c = s - (sea[i - W] ? 0 : h[i - W] + water[i - W]), d = s - (sea[i + W] ? 0 : h[i + W] + water[i + W]);
+          if (a < 0) a = 0;
+          if (b < 0) b = 0;
+          if (c < 0) c = 0;
+          if (d < 0) d = 0;
+          const md = a > b ? a > c ? a > d ? a : d : c > d ? c : d : b > c ? b > d ? b : d : c > d ? c : d;
+          if (md <= 0) continue;
+          const m = Math.min(w, md * 0.5) / (a + b + c + d);
+          dw[i] -= m * (a + b + c + d);
+          if (a) dw[i - 1] += m * a;
+          if (b) dw[i + 1] += m * b;
+          if (c) dw[i - W] += m * c;
+          if (d) dw[i + W] += m * d;
+        }
+      }
+      const ev = 3e-5 * (1 + 1.6 * this.dry) * (this.night > 0.5 ? 0.6 : 1.2);
+      for (let i = W; i < N - W; i++) {
+        const d = dw[i];
+        if (d === 0 && water[i] <= 0) {
+          if (wv[i] > 0) wv[i] = wv[i] < 5e-4 ? 0 : wv[i] * 0.85;
+          continue;
+        }
+        const w = water[i] + d - ev;
+        water[i] = w < 0 || sea[i] ? 0 : w;
+        wv[i] += (water[i] - wv[i]) * 0.15;
+      }
+    }
+    // ---------- soil moisture (law 2) ----------
+    stepMoist() {
+      const { moist, water, sea, shade, sand } = this;
+      const decay = 12e-5 + 2e-4 * this.dry;
+      for (let y = 1; y < H - 1; y++) {
+        for (let i = y * W + 1, e = y * W + W - 1; i < e; i++) {
+          if (sea[i]) continue;
+          if (water[i] > 3e-3) {
+            moist[i] = 1;
+            continue;
+          }
+          let m = moist[i];
+          m += 8e-3 * (moist[i - 1] + moist[i + 1] + moist[i - W] + moist[i + W] - 4 * m);
+          if (m < 0.92 && (water[i - 1] > 3e-3 || water[i + 1] > 3e-3 || water[i - W] > 3e-3 || water[i + W] > 3e-3)) m += 0.03 * (0.95 - m);
+          m -= decay * (sand[i] ? 4 : shade[i] ? 0.55 : 1);
+          moist[i] = m < 0 ? 0 : m > 1 ? 1 : m;
+        }
+      }
+    }
+    // ---------- rain: storms cross from the west; forest makes more of its own (law 7) ----------
+    stepStorms() {
+      const rng = this.rng, t = this.tick, L = this.landList;
+      if (t % 30 === 0 && this.storms.length < 5) {
+        const i = L[rng() * L.length | 0], hm = this.hum[((i / W | 0) >> 4) * RW + (i % W >> 4)];
+        const pr = 0.05 * ((1 - this.dry) * this.bias[i] + 0.06 * this.bias[i] + 0.5 * hm * (1 - 0.7 * this.dry));
+        if (rng() < pr) this.storms.push({ x: i % W - 12, y: i / W | 0, r: 13 + rng() * 10, life: 600 + rng() * 900, vx: 0.02 + rng() * 0.03, vy: (rng() - 0.5) * 0.03 });
+      }
+      const { water, moist, sea } = this;
+      for (let k = this.storms.length - 1; k >= 0; k--) {
+        const s = this.storms[k];
+        s.x += s.vx;
+        s.y += s.vy;
+        if (--s.life <= 0) {
+          this.storms.splice(k, 1);
+          continue;
+        }
+        if (t % 4) continue;
+        const r = s.r, r2 = r * r;
+        const x0 = Math.max(1, Math.floor(s.x - r)), x1 = Math.min(W - 2, Math.ceil(s.x + r));
+        const y0 = Math.max(1, Math.floor(s.y - r)), y1 = Math.min(H - 2, Math.ceil(s.y + r));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const dx = x - s.x, dy = y - s.y;
+          if (dx * dx + dy * dy > r2) continue;
+          const i = y * W + x;
+          if (sea[i]) continue;
+          water[i] += 8e-5;
+          const m = moist[i] + 0.01;
+          moist[i] = m > 1 ? 1 : m;
+          if (this.burn[i] > 4) this.burn[i] = 4;
+        }
+      }
+    }
+    rainAt(x, y) {
+      for (const s of this.storms) {
+        const dx = x - s.x, dy = y - s.y;
+        if (dx * dx + dy * dy < s.r * s.r) return true;
+      }
+      return false;
+    }
+    // ---------- grass and the slow bookkeeping of each tile ----------
+    flags(i) {
+      const g = this.grass[i], hl = this.gh[i];
+      return (this.water[i] > 0.01 ? 1 : 0) | (this.moist[i] > 0.3 ? 2 : 0) | (g > 0.25 && hl > 0.5 ? 4 : 0) | (g > 0.85 && hl > 0.5 ? 8 : 0);
+    }
+    stepTiles(phase) {
+      const { grass, gh, moist, water, sea, sand, rock, fert, fert0, st, rng } = this;
+      const rate = 0.045 * (1 - 0.3 * this.dry);
+      for (let i = W * 2 + phase; i < N - W * 2; i += 60) {
+        if (sea[i]) continue;
+        const m = moist[i];
+        if (water[i] > 0.25) grass[i] *= 0.9;
+        else if (!sand[i] && !rock[i]) {
+          let g = grass[i], hl = gh[i];
+          if (m >= 0.2) {
+            hl = hl + 0.06 > 1 ? 1 : hl + 0.06;
+            if (this.rooted[i]) this.rooted[i]--;
+            else if (g > 0.012) g += rate * g * (1 - g) * (0.55 + fert[i] * 1.2);
+            else if (grass[i - 1] > 0.3 || grass[i + 1] > 0.3 || grass[i - W] > 0.3 || grass[i + W] > 0.3 ? rng() < 0.12 : rng() < 6e-3) {
+              g = 0.05;
+              hl = 1;
+            }
+          } else {
+            hl = hl - 0.012 < 0 ? 0 : hl - 0.012;
+            if (hl <= 0) g = g - 4e-3 < 0 ? 0 : g - 4e-3;
+          }
+          grass[i] = g;
+          gh[i] = hl;
+        }
+        if (fert[i] > fert0[i]) fert[i] -= 4e-4;
+        if (this.ash[i]) this.ash[i]--;
+        if (this.dung[i]) this.dung[i]--;
+        const f = this.flags(i), o = st[i];
+        if (f !== o) {
+          st[i] = f;
+          if (this.site[i]) {
+            const c = f ^ o;
+            if (c & 1) this.ev(i, f & 1 ? "flood" : "dry");
+            if (c & 2) this.ev(i, f & 2 ? "wet" : "unwet");
+            if (c & 4) this.ev(i, f & 4 ? "green" : "wither");
+            if (c & 8 && f & 8) this.ev(i, "tall");
+          }
+        }
+      }
+    }
+    stepPlants() {
+      const ph = this.tick % 100, rng = this.rng, dt = 100 / DAY;
+      for (let k = this.plants.length - 1 - ((this.plants.length - 1 - ph) % 100 + 100) % 100; k >= 0; k -= 100) {
+        const p = this.plants[k];
+        if (!p) continue;
+        const P = PL[p.k], ok = this.moist[p.i] >= P.need;
+        p.age += dt;
+        if (ok) {
+          if (p.dryT > 0) p.dryT -= 2;
+          if (p.size < 1) {
+            p.size += dt / P.grow;
+            if (p.size >= 1) {
+              p.size = 1;
+              this.shadeDirty = true;
+              if (p.mine) this.ev(p.i, "grown");
+            } else if (p.size > 0.6 && p.size - dt / P.grow <= 0.6) this.shadeDirty = true;
+          }
+        } else p.dryT++;
+        if (p.dryT > P.drought * (p.size < 0.3 ? 0.4 : 1) || p.age > P.life) {
+          if (p.mine && p.dryT > 0) this.ev(p.i, "dead");
+          const i = p.i, big = p.k !== "guava" && p.size > 0.6;
+          this.delObj(p);
+          if (big) this.addObj({ k: "stick" }, i);
+          continue;
+        }
+        if (p.size >= 0.8 && ok && !(P.wetOnly && this.dry > 0.7)) {
+          const before = p.fruit;
+          p.fruit = Math.min(P.max, p.fruit + P.perDay * dt);
+          if (p.mine && before < 1 && p.fruit >= 1) this.ev(p.i, "fruit");
+          if (p.fruit >= P.max - 0.01 && rng() < 0.25) {
+            if (this.dropNear(p.i, { k: "fruit", type: FRUIT[p.k], t: DAY * 1.2 }, 2)) p.fruit -= 1;
+          }
+        }
+        if (p.k !== "guava" && p.size > 0.8 && rng() < 4e-3) this.dropNear(p.i, { k: "stick" }, 2);
+      }
+      if (ph === 0) for (const o of this.objs) {
+        if (!o) continue;
+        if (o.k === "fruit" || o.k === "carcass") {
+          o.t -= 100;
+          if (o.t <= 0) {
+            const i = o.i, type = o.k === "fruit" ? SEEDOF[o.type] : null;
+            this.fert[i] = Math.min(1, this.fert[i] + (o.k === "carcass" ? 0.4 : 0.05));
+            this.delObj(o);
+            if (type) this.trySprout(i, type, PL[type].sprout);
+          }
+        } else if (o.k === "fire" && o.fuel > 0) {
+          o.fuel -= 100;
+          if (o.fuel <= 0) {
+            o.fuel = 0;
+            this.say("Your campfire has burned down to embers. Feed it wood.", "you", o.x, o.y);
+          } else for (const d of NB8) if (this.fuelAt(o.i + d) > 0.6 && rng() < 0.04) {
+            this.ignite(o.i + d, true);
+            this.ev(o.i + d, "burn");
+          }
+        }
+      }
+    }
+    // ---------- fire ----------
+    fuelAt(i) {
+      if (this.sea[i] || this.water[i] > 5e-3 || this.burn[i] || this.ash[i] > 20) return 0;
+      const g = Math.max(0, this.grass[i] - 0.15), dryness = clamp(1 - this.moist[i] / 0.45, 0, 1) * (this.gh[i] < 0.5 ? 1 : 0.3);
+      const o = this.objs[this.objAt[i]];
+      return Math.min(1, (g + (o && PL[o.k] ? 0.5 : 0)) * dryness * 1.3);
+    }
+    ignite(i, force) {
+      if (this.burn[i] || this.sea[i] || this.water[i] > 5e-3) return false;
+      if (!force && this.fuelAt(i) < 0.08) return false;
+      this.burn[i] = 30;
+      this.burning.push(i);
+      return true;
+    }
+    stepFire() {
+      const B = this.burning, rng = this.rng;
+      for (let k = B.length - 1; k >= 0; k--) {
+        const i = B[k];
+        if (this.burn[i] % 5 === 0) for (const d of NB8) {
+          const j = i + d;
+          if (!this.burn[j] && rng() < this.fuelAt(j) * 0.17) {
+            this.burn[j] = 30;
+            B.push(j);
+            if (this.site[i] && !this.site[j]) this.site[j] = this.site[i];
+            this.ev(j, "burn");
+          }
+        }
+        if (--this.burn[i] <= 0) {
+          B[k] = B[B.length - 1];
+          B.pop();
+          this.grass[i] = Math.min(this.grass[i], 0.02);
+          this.gh[i] = 1;
+          this.ash[i] = 120;
+          this.fert[i] = Math.min(1, this.fert[i] + 0.15);
+          this.stats.burned++;
+          const o = this.objs[this.objAt[i]];
+          if (o && (PL[o.k] ? o.size < 0.7 || o.k === "guava" || rng() < 0.3 : o.k === "fruit" || o.k === "stick" || o.k === "fence" || o.k === "shelter")) {
+            if (o.k === "shelter") this.say("Your lean-to burned down.", "bad", o.x, o.y);
+            this.delObj(o);
+          } else if (o && PL[o.k]) o.fruit = 0;
+        }
+      }
+    }
+    // ---------- where the water is ----------
+    computeWaterDist() {
+      const { wdist, water, sea, queue: q } = this;
+      let qh = 0, qt = 0;
+      wdist.fill(INF);
+      for (let i = W; i < N - W; i++) if (water[i] > 5e-3 && !sea[i]) {
+        wdist[i] = 0;
+        q[qt++] = i;
+      }
+      while (qh < qt) {
+        const i = q[qh++], d = wdist[i] + 1;
+        for (const k of NB4) {
+          const j = i + k;
+          if (wdist[j] > d && !sea[j] && !this.block[j] && j > W && j < N - W) {
+            wdist[j] = d;
+            q[qt++] = j;
+          }
+        }
+      }
+    }
+    waterNear(x, y) {
+      let i = (y | 0) * W + (x | 0);
+      if (this.wdist[i] === INF) return null;
+      for (let n = 0; n < 400 && this.wdist[i] > 0; n++) {
+        let b = i;
+        for (const d of NB4) if (this.wdist[i + d] < this.wdist[b]) b = i + d;
+        if (b === i) break;
+        i = b;
+      }
+      return { x: i % W + 0.5, y: (i / W | 0) + 0.5 };
+    }
+    // ---------- fear: animals remember where danger was (the landscape of fear) ----------
+    addFear(x, y, amt) {
+      const cx = x / CELL | 0, cy = y / CELL | 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = cx + dx, yy = cy + dy;
+        if (xx < 0 || yy < 0 || xx >= FW || yy >= FW) continue;
+        const k = yy * FW + xx, v = this.fear[k] + amt * (1 - Math.hypot(dx, dy) / 3.2);
+        this.fear[k] = v > 1 ? 1 : v;
+      }
+    }
+    fearAt(x, y) {
+      return this.fear[(y / CELL | 0) * FW + (x / CELL | 0)] || 0;
+    }
+    // ---------- the journal: places the player changed, and what followed ----------
+    say(t, c, x, y, site) {
+      this.out.push({ k: "toast", t, c, x, y, site });
+    }
+    stamp(kind, x, y, r, down) {
+      let s = null;
+      for (const o of this.sites) if (o.kind === kind && Math.hypot(o.x - x, o.y - y) < 14) {
+        s = o;
+        break;
+      }
+      if (!s) {
+        s = { id: this.sites.length + 1, kind, x, y, day: this.dayNum, n: {}, said: {}, log: [], last: 0 };
+        this.sites.push(s);
+      }
+      s.last = this.tick;
+      const mark = (cx, cy, rr) => {
+        for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
+          const j = (cy + dy) * W + cx + dx;
+          if (j > 0 && j < N && !this.sea[j]) {
+            this.site[j] = s.id;
+          }
+        }
+      };
+      mark(x, y, r);
+      if (down) {
+        let i = down === true ? y * W + x : down;
+        for (let n = 0; n < 90 && !this.sea[i]; n++) {
+          let b = i, bs = this.h[i] + this.water[i];
+          for (const d of NB4) {
+            const sj = this.h[i + d] + this.water[i + d];
+            if (sj < bs) {
+              bs = sj;
+              b = i + d;
+            }
+          }
+          if (b === i) break;
+          i = b;
+          mark(i % W, i / W | 0, 1);
+        }
+      }
+      return s;
+    }
+    ev(i, what, sp) {
+      const id = this.site[i];
+      if (!id) return;
+      const s = this.sites[id - 1], old = this.tick - s.last > 1.5 * DAY;
+      if ((what === "dry" || what === "wither" || what === "unwet") && (old || s.kind === "fire")) return;
+      if ((what === "green" || what === "wet") && s.kind === "ditch" && old && this.dry < 0.5) return;
+      if (what === "tall" && this.tick - s.last < 0.6 * DAY) return;
+      s.n[what] = (s.n[what] || 0) + 1;
+      for (const [key, th, text, need, needN] of TELL[s.kind]) {
+        if (key !== what || s.said[key + th] || s.n[what] < th || need && !(s.n[need] >= needN)) continue;
+        if (text.includes("{sp}") && !sp) continue;
+        s.said[key + th] = 1;
+        const t = text.replace("{sp}", NAMES[sp]);
+        s.log.push({ day: this.dayNum, t });
+        this.say(t, "eco", i % W, i / W | 0, s.id);
+      }
+    }
+    // ---------- animals ----------
+    newGroup(sp, x, y) {
+      const g = { sp, hx: x, hy: y, gx: x, gy: y, cx: x, cy: y, mode: "forage", members: [], patchT: 0, spooked: 0, den: null, wt: null };
+      this.groups.push(g);
+      return g;
+    }
+    spawn(sp, g, x, y, age) {
+      const S = SP[sp], r = this.rng;
+      const a = {
+        id: this.nextId++,
+        sp,
+        g,
+        x,
+        y,
+        px: x,
+        py: y,
+        hunger: 10 + r() * 30,
+        thirst: 10 + r() * 25,
+        hp: S.hp,
+        age,
+        st: "idle",
+        tx: x,
+        ty: y,
+        t: 0,
+        ox: (r() - 0.5) * 2 * S.spread,
+        oy: (r() - 0.5) * 2 * S.spread,
+        preg: 0,
+        cool: r() * S.cool,
+        gut: null,
+        gutT: 0,
+        face: 1,
+        mom: 0,
+        stuck: 0,
+        cdl: 0,
+        cond: 0,
+        wary: 0,
+        hurt: 0,
+        dead: false
+      };
+      g.members.push(a);
+      this.animals.push(a);
+      if (sp === "leopard") this.leopards.push(a);
+      return a;
+    }
+    pass(x, y) {
+      const i = (y | 0) * W + (x | 0);
+      return x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && !this.sea[i] && this.water[i] < 0.6 && !this.block[i];
+    }
+    move(a, tx, ty, sp) {
+      const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+      if (a.hp < SP[a.sp].hp * 0.5) sp *= 0.65;
+      if (d <= sp) {
+        if (this.pass(tx, ty)) {
+          a.x = tx;
+          a.y = ty;
+        }
+        return true;
+      }
+      const nx = a.x + dx / d * sp, ny = a.y + dy / d * sp;
+      if (Math.abs(dx) > 0.05) a.face = dx > 0 ? 1 : -1;
+      if (this.pass(nx, ny)) {
+        a.x = nx;
+        a.y = ny;
+        a.stuck = 0;
+      } else if (this.pass(nx, a.y) && Math.abs(dx) > 0.01) {
+        a.x = nx;
+        a.stuck++;
+      } else if (this.pass(a.x, ny) && Math.abs(dy) > 0.01) {
+        a.y = ny;
+        a.stuck++;
+      } else a.stuck += 3;
+      return false;
+    }
+    die(a, cause) {
+      if (a.dead) return;
+      a.dead = true;
+      a.st = "dead";
+      const k = a.g.members.indexOf(a);
+      if (k >= 0) a.g.members.splice(k, 1);
+      if (a.sp === "leopard") this.leopards.splice(this.leopards.indexOf(a), 1);
+      this.stats.died[a.sp + " " + cause] = (this.stats.died[a.sp + " " + cause] || 0) + 1;
+      const i = (a.y | 0) * W + (a.x | 0), S = SP[a.sp];
+      this.ev(i, cause, a.sp);
+      const meat = Math.max(1, Math.round(S.meat * (a.age < S.adult ? 0.5 : 1)));
+      const c = this.objAt[i] < 0 ? this.addObj({ k: "carcass", sp: a.sp, meat, t: DAY * 0.8 }, i) : this.dropNear(i, { k: "carcass", sp: a.sp, meat, t: DAY * 0.8 }, 1);
+      const p = this.player, d = Math.hypot(p.x - a.x, p.y - a.y);
+      if (d < 16 && cause !== "killed" && cause !== "spear") this.say(cause === "leopard" ? `A leopard has killed a ${NAMES[a.sp]} nearby.` : `A ${NAMES[a.sp]} has died of ${cause === "old" ? "old age" : cause} nearby.`, "eco", a.x, a.y);
+      return c;
+    }
+    food(sp, x, y) {
+      let s = 0, n = 0;
+      if (sp === "monkey") {
+        for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+          const o = this.objs[this.objAt[((y | 0) + dy) * W + (x | 0) + dx]];
+          if (o && PL[o.k] && o.size >= 0.8) s += 0.08 + o.fruit * 0.12;
+        }
+        return s;
+      }
+      for (let dy = -4; dy <= 4; dy += 2) for (let dx = -4; dx <= 4; dx += 2) {
+        const i = ((y | 0) + dy) * W + (x | 0) + dx;
+        n++;
+        if (i < W || i >= N - W || this.sea[i]) continue;
+        if (sp === "goat") s += this.grass[i] * (0.3 + 0.7 * this.gh[i]);
+        else if (!this.sand[i] && !this.rock[i] && this.moist[i] > 0.35 && this.water[i] < 0.3) s += 0.45 + this.fert[i];
+      }
+      return s / n;
+    }
+    crowd(g, x, y) {
+      let c = 0;
+      for (const o of this.groups) if (o !== g && o.members.length) {
+        const d = Math.hypot(o.cx - x, o.cy - y);
+        if (d < (o.sp === g.sp ? 26 : 17)) c += o.sp === "leopard" ? 0.6 : 0.8;
+      }
+      return c;
+    }
+    pickPatch(g, R, cx0, cy0, n) {
+      const rng = this.rng;
+      let best = null, bs = -1e9;
+      for (let k = 0; k < n; k++) {
+        const a = rng() * 6.283, r = Math.sqrt(rng()) * R, x = cx0 + Math.cos(a) * r, y = cy0 + Math.sin(a) * r;
+        if (!this.pass(x, y)) continue;
+        const f = this.food(g.sp, x, y), s = f - 1.2 * this.fearAt(x, y) - Math.hypot(x - g.cx, y - g.cy) / 90 - this.crowd(g, x, y) + rng() * 0.05;
+        if (s > bs) {
+          bs = s;
+          best = { x, y, f };
+        }
+      }
+      return best;
+    }
+    mind(g) {
+      const M = g.members, S = SP[g.sp], rng = this.rng;
+      let cx = 0, cy = 0, th = 0, hu = 0, mt = 0, adults = 0;
+      for (const a of M) {
+        cx += a.x;
+        cy += a.y;
+        th += a.thirst;
+        hu += a.hunger;
+        if (a.thirst > mt) mt = a.thirst;
+        if (a.age >= S.adult) adults++;
+      }
+      const n = M.length;
+      cx /= n;
+      cy /= n;
+      th /= n;
+      hu /= n;
+      g.cx = cx;
+      g.cy = cy;
+      if (g.sp === "leopard") return;
+      const hr = this.hour;
+      const rest = g.sp === "goat" ? hr >= 20.5 || hr < 5 : g.sp === "monkey" ? hr >= 19.5 || hr < 5.5 : hr >= 22.5 || hr < 4.5;
+      if (mt > 70 || th > 45 || g.mode === "water" && th > 8) {
+        if (g.mode !== "water" || !g.wt || this.tick % 400 < 40) g.wt = this.waterNear(cx, cy);
+        if (g.wt) {
+          g.mode = "water";
+          g.gx = g.wt.x;
+          g.gy = g.wt.y;
+        } else g.mode = "forage";
+      } else if (rest && hu < 80) {
+        if (!g.den || Math.hypot(g.den.x - g.hx, g.den.y - g.hy) > S.range) g.den = this.pickDen(g);
+        g.mode = "rest";
+        g.gx = g.den.x;
+        g.gy = g.den.y;
+      } else {
+        const was = g.mode;
+        g.mode = "forage";
+        const cur = g.patch ? this.food(g.sp, g.patch.x, g.patch.y) : 0;
+        if (!g.patch || was !== "forage" || g.spooked || cur < S.minFood || this.tick > g.patchT) {
+          let p = this.pickPatch(g, S.range, g.hx, g.hy, 10);
+          if ((!p || p.f < S.minFood) && hu > 50) {
+            const far = this.pickPatch(g, 70, cx, cy, 16);
+            if (far && (!p || far.f > p.f * 1.3)) {
+              p = far;
+              g.hx = far.x;
+              g.hy = far.y;
+              g.den = null;
+            }
+          }
+          if (p) g.patch = p;
+          else if (!g.patch) g.patch = { x: g.hx, y: g.hy };
+          g.patchT = this.tick + 1500 + rng() * 2500;
+          g.spooked = 0;
+        }
+        g.gx = g.patch.x;
+        g.gy = g.patch.y;
+      }
+      for (const a of M) {
+        if (a.age >= S.adult && !a.preg && a.cool <= 0 && a.hunger < 45 && a.thirst < 60 && (adults >= 2 || g.sp === "pig") && rng() < 0.08) a.preg = Math.round(S.gest * DAY);
+      }
+      if (adults > S.split || g.sp === "pig" && adults >= 2) {
+        const far = this.pickPatch(g, 75, cx, cy, 20);
+        if (far && Math.hypot(far.x - cx, far.y - cy) > 22) {
+          const ng = this.newGroup(g.sp, far.x, far.y), leave = g.sp === "pig" ? 1 : Math.floor(adults / 2);
+          const grown = M.filter((a) => a.age >= S.adult && !M.some((y) => y.mom === a.id && y.age < S.adult * 0.5)).sort((a, b) => a.age - b.age).slice(0, leave);
+          for (const a of grown) {
+            M.splice(M.indexOf(a), 1);
+            a.g = ng;
+            ng.members.push(a);
+            a.mom = 0;
+          }
+          ng.patch = far;
+          ng.patchT = this.tick + 3e3;
+          ng.cx = cx;
+          ng.cy = cy;
+          if (!ng.members.length) this.groups.splice(this.groups.indexOf(ng), 1);
+        }
+      }
+    }
+    pickDen(g) {
+      const rng = this.rng;
+      let best = { x: g.hx, y: g.hy }, bs = -1e9;
+      for (let k = 0; k < 10; k++) {
+        const x = g.hx + (rng() - 0.5) * 24, y = g.hy + (rng() - 0.5) * 24;
+        if (!this.pass(x, y)) continue;
+        const i = (y | 0) * W + (x | 0);
+        const s = (g.sp === "goat" ? this.h[i] * 0.3 + this.rock[i] : this.shade[i] * 2) - this.fearAt(x, y) * 2 + rng() * 0.3;
+        if (s > bs) {
+          bs = s;
+          best = { x, y };
+        }
+      }
+      return best;
+    }
+    threat(a, S) {
+      const nightK = this.night > 0.6 ? 0.6 : 1, wary = a.wary > 0 ? 1.5 : 1, asleep = a.st === "sleep" ? 0.55 : 1;
+      for (const l of this.leopards) {
+        if (l.age < 1.5) continue;
+        const d = Math.hypot(l.x - a.x, l.y - a.y), vis = S.sense * nightK * wary * asleep * (l.st === "stalk" ? 0.6 : l.st === "sleep" ? 0.35 : 1);
+        if (d < vis) return l;
+      }
+      const p = this.player;
+      if (!p.dead) {
+        const d = Math.hypot(p.x - a.x, p.y - a.y);
+        if (d < S.pSense * asleep * (a.hurt > 0 ? 2 : 1) * (p.moving ? 1 : 0.75)) return p;
+      }
+      if (this.burning.length) for (let k = 0; k < this.burning.length; k += 1 + (this.burning.length / 40 | 0)) {
+        const i = this.burning[k];
+        if (Math.abs(i % W - a.x) < 4 && Math.abs((i / W | 0) - a.y) < 4) return { x: i % W + 0.5, y: (i / W | 0) + 0.5, fire: true };
+      }
+      return null;
+    }
+    flee(a, T, S, primary) {
+      const rng = this.rng;
+      let ang = Math.atan2(a.y - T.y, a.x - T.x) + (rng() - 0.5) * 0.6;
+      for (const t of [0, 0.7, -0.7, 1.4, -1.4, 2.4]) {
+        const x = a.x + Math.cos(ang + t) * 5, y = a.y + Math.sin(ang + t) * 5;
+        if (this.pass(x, y)) {
+          ang += t;
+          break;
+        }
+      }
+      a.st = "flee";
+      a.tx = clamp(a.x + Math.cos(ang) * 14, 3, W - 3);
+      a.ty = clamp(a.y + Math.sin(ang) * 14, 3, H - 3);
+      a.t = 45 + (rng() * 30 | 0);
+      if (!primary) return;
+      if (!T.fire) this.addFear(T.x, T.y, T === this.player ? 0.25 : 0.6);
+      if (T === this.player) this.ev((a.y | 0) * W + (a.x | 0), "avoid", a.sp);
+      a.g.spooked = 1;
+      for (const m of a.g.members) if (m !== a && m.st !== "flee" && Math.hypot(m.x - a.x, m.y - a.y) < 9) this.flee(m, T, S, false);
+      if (a.sp === "monkey" && T !== this.player && !T.fire) {
+        this.out.push({ k: "call", x: a.x, y: a.y });
+        for (const o of this.animals) if (o.sp !== "leopard" && Math.abs(o.x - a.x) < 13 && Math.abs(o.y - a.y) < 13) o.wary = 300;
+      }
+    }
+    birth(a) {
+      const S = SP[a.sp], n = a.sp === "pig" ? 1 + (this.rng() * 2.4 | 0) : 1;
+      for (let k = 0; k < n; k++) {
+        const b = this.spawn(a.sp, a.g, a.x, a.y, 0);
+        b.mom = a.id;
+        b.hunger = 20;
+        b.thirst = a.thirst;
+      }
+      a.cool = S.cool * (0.8 + this.rng() * 0.4);
+      this.stats.born[a.sp] = (this.stats.born[a.sp] || 0) + n;
+      if (Math.hypot(this.player.x - a.x, this.player.y - a.y) < 14) this.say(`A ${NAMES[a.sp]} gave birth nearby.`, "eco", a.x, a.y);
+    }
+    poop(a) {
+      const i = (a.y | 0) * W + (a.x | 0);
+      if (this.sea[i]) return;
+      this.fert[i] = Math.min(1, this.fert[i] + 0.15);
+      this.dung[i] = 200;
+      if (a.gut) {
+        const p = this.trySprout(i, a.gut, PL[a.gut].sprout * 2.5);
+        if (p) this.stats.dungSprouts = (this.stats.dungSprouts || 0) + 1;
+        a.gut = null;
+      }
+    }
+    byId(id) {
+      for (const a of this.animals) if (a.id === id) return a;
+      return null;
+    }
+    stepAnimal(a) {
+      const S = SP[a.sp];
+      a.px = a.x;
+      a.py = a.y;
+      a.hunger += 100 / (S.hungerDays * DAY);
+      a.thirst += 100 / (S.thirstDays * DAY) * (1 + 0.4 * this.dry);
+      a.age += 1 / DAY;
+      if (a.cool > 0) a.cool -= 1 / DAY;
+      if (a.wary > 0) a.wary--;
+      if (a.hurt > 0) a.hurt--;
+      if (a.cdl > 0) a.cdl--;
+      if (a.preg > 0 && --a.preg <= 0) this.birth(a);
+      if (a.gutT > 0 && --a.gutT <= 0) this.poop(a);
+      if (a.hunger >= 100) {
+        a.hunger = 100;
+        a.hp -= 0.03;
+      } else if (a.hp < S.hp && a.hunger < 60) a.hp += 0.01;
+      if (a.thirst >= 100) {
+        a.thirst = 100;
+        a.hp -= 0.05;
+      }
+      const ti = (a.y | 0) * W + (a.x | 0);
+      if (this.burn[ti]) a.hp -= 4;
+      if (a.hp <= 0) return this.die(a, this.burn[ti] ? "killed" : a.thirst >= 100 ? "thirst" : a.hunger >= 100 ? "hunger" : a.hurt > 0 ? "spear" : "wounds");
+      if (a.age > S.life) return this.die(a, "old");
+      if ((this.tick + a.id) % 5 === 0) {
+        if (a.sp === "leopard") this.thinkLeopard(a, S);
+        else this.think(a, S);
+      }
+      switch (a.st) {
+        case "flee":
+          this.move(a, a.tx, a.ty, S.run);
+          if (--a.t <= 0 || a.stuck > 12) {
+            a.st = "idle";
+            a.stuck = 0;
+          }
+          break;
+        case "walk":
+          if (this.move(a, a.tx, a.ty, S.walk * (a.fast ? 1.5 : 1)) || a.stuck > 20) {
+            a.st = "idle";
+            if (a.stuck > 20) {
+              a.ox = (this.rng() - 0.5) * 2 * S.spread;
+              a.oy = (this.rng() - 0.5) * 2 * S.spread;
+            }
+            a.stuck = 0;
+          }
+          break;
+        case "graze":
+          if (this.move(a, a.tx, a.ty, S.walk * 0.7) && ++a.t % 8 === 0) {
+            const g = this.grass[ti], take = Math.min(0.07, g - 0.05);
+            if (take < 4e-3 || a.hunger < 8) {
+              a.st = "idle";
+              break;
+            }
+            this.grass[ti] = g - take;
+            a.hunger -= take * 5 * (0.45 + 0.55 * this.gh[ti]);
+            if (a.gutT <= 0) a.gutT = 900;
+            if (this.site[ti] && a.t % 40 === 0) this.ev(ti, "eat", a.sp);
+            const o = this.objs[this.objAt[ti]];
+            if (o && PL[o.k] && o.size < 0.25 && this.rng() < 0.3) {
+              if (o.mine) this.ev(ti, "nibbled");
+              this.delObj(o);
+            }
+          }
+          break;
+        case "root":
+          if (this.move(a, a.tx, a.ty, S.walk * 0.7) && ++a.t % 12 === 0) {
+            if (this.moist[ti] < 0.3 || this.water[ti] > 0.15 || a.hunger < 8 || a.t > 240) {
+              a.st = "idle";
+              break;
+            }
+            a.hunger -= 1.3 + 2.6 * this.fert[ti];
+            this.grass[ti] *= 0.85;
+            this.rooted[ti] = 30;
+            if (a.gutT <= 0) a.gutT = 900;
+            if (this.site[ti] && a.t % 48 === 0) this.ev(ti, "eat", a.sp);
+          }
+          break;
+        case "fruit":
+          if (this.move(a, a.tx, a.ty, S.walk) || a.stuck > 20) {
+            a.st = "idle";
+            a.stuck = 0;
+            const o = this.objs[this.objAt[(a.ty | 0) * W + (a.tx | 0)]];
+            if (o && o.k === "fruit") {
+              a.hunger -= 30;
+              a.gut = SEEDOF[o.type];
+              a.gutT = 700;
+              this.ev(o.i, "eat", a.sp);
+              this.delObj(o);
+            } else if (o && PL[o.k]) {
+              if (o.fruit >= 1) {
+                o.fruit -= 1;
+                a.hunger -= 28;
+                a.gut = o.k;
+                a.gutT = 700;
+                this.ev(o.i, o.mine ? "eatmine" : "eat", a.sp);
+                if (this.rng() < 0.3 && o.fruit >= 1 && this.dropNear(o.i, { k: "fruit", type: FRUIT[o.k], t: DAY }, 2)) o.fruit -= 1;
+              } else if (o.size > 0.5) a.hunger -= 4;
+              a.t = 30;
+              a.st = "chew";
+            }
+            if (a.hunger < 0) a.hunger = 0;
+          }
+          break;
+        case "chew":
+          if (--a.t <= 0) a.st = "idle";
+          break;
+        case "drink":
+          if (this.move(a, a.tx, a.ty, S.walk)) {
+            if (this.water[ti] < 3e-3 && this.water[(a.ty | 0) * W + (a.tx | 0)] < 3e-3) {
+              a.st = "idle";
+              break;
+            }
+            if (a.t++ === 0) this.ev(ti, "drink", a.sp);
+            a.thirst -= 1.2;
+            if (a.thirst <= 2) {
+              a.thirst = 0;
+              a.st = "idle";
+            }
+          }
+          break;
+        case "stalk":
+        case "chase":
+        case "feed":
+        case "prowl":
+          this.runLeopard(a, S);
+          break;
+      }
+      if (a.hunger < 0) a.hunger = 0;
+    }
+    goDrink(a, R) {
+      let best = -1, bd = 1e9;
+      const x0 = a.x | 0, y0 = a.y | 0;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        const i = (y0 + dy) * W + x0 + dx;
+        if (i < 0 || i >= N) continue;
+        if (this.water[i] > 4e-3 && this.water[i] < 0.5 && !this.sea[i]) {
+          const d = dx * dx + dy * dy + this.rng();
+          if (d < bd) {
+            bd = d;
+            best = i;
+          }
+        }
+      }
+      if (best < 0) return false;
+      a.st = "drink";
+      a.tx = best % W + 0.5;
+      a.ty = (best / W | 0) + 0.5;
+      a.t = 0;
+      return true;
+    }
+    walk(a, x, y, fast) {
+      a.st = "walk";
+      a.tx = x;
+      a.ty = y;
+      a.fast = fast;
+    }
+    think(a, S) {
+      if (a.st === "flee") return;
+      const T = this.threat(a, S);
+      if (T) return this.flee(a, T, S, true);
+      const g = a.g, rng = this.rng;
+      if (a.mom && a.age < S.adult * 0.45) {
+        const m = this.byId(a.mom);
+        if (m && !m.dead) {
+          if (a.hunger > 30) a.hunger = 30;
+          if (m.st === "drink" && a.thirst > 20) a.thirst -= 6;
+          const d2 = Math.hypot(m.x - a.x, m.y - a.y);
+          if (d2 > 2.2) this.walk(a, m.x + (rng() - 0.5) * 2, m.y + (rng() - 0.5) * 2, d2 > 5);
+          else a.st = m.st === "sleep" ? "sleep" : "idle";
+          return;
+        }
+        a.mom = 0;
+      }
+      if (a.st === "drink" || a.st === "fruit" || a.st === "chew") return;
+      const sx2 = g.gx + a.ox, sy2 = g.gy + a.oy, d = Math.hypot(sx2 - a.x, sy2 - a.y);
+      if (g.mode === "water") {
+        if (a.thirst < 6) {
+          if (d > S.spread + 3) this.walk(a, sx2, sy2);
+          else if (a.st !== "graze" && a.st !== "root") a.st = "idle";
+          return;
+        }
+        if (this.goDrink(a, 3)) return;
+        return this.walk(a, g.gx + a.ox * 0.3, g.gy + a.oy * 0.3, a.thirst > 70);
+      }
+      if (a.thirst > 80 && this.goDrink(a, 4)) return;
+      if (g.mode === "rest") {
+        if (d > S.spread + 1) this.walk(a, sx2, sy2);
+        else a.st = "sleep";
+        return;
+      }
+      if (d > S.spread + 4) return this.walk(a, sx2, sy2, d > 14);
+      if (a.st === "graze" || a.st === "root" || a.st === "walk") return;
+      if (a.hunger > 22) {
+        if (this.forage(a, S)) return;
+        a.ox = (rng() - 0.5) * 2 * S.spread;
+        a.oy = (rng() - 0.5) * 2 * S.spread;
+        return this.walk(a, g.gx + a.ox, g.gy + a.oy);
+      }
+      a.st = "idle";
+      if (rng() < 0.04) {
+        a.ox = (rng() - 0.5) * 2 * S.spread;
+        a.oy = (rng() - 0.5) * 2 * S.spread;
+        this.walk(a, g.gx + a.ox, g.gy + a.oy);
+      }
+    }
+    forage(a, S) {
+      const x0 = a.x | 0, y0 = a.y | 0, rng = this.rng;
+      if (a.sp === "goat") {
+        let best2 = -1, bs = 0.1;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const i = (y0 + dy) * W + x0 + dx;
+          if (this.sea[i] || this.block[i] || this.water[i] > 0.3) continue;
+          const s = this.grass[i] * (0.3 + 0.7 * this.gh[i]) - 0.03 * (Math.abs(dx) + Math.abs(dy)) + rng() * 0.05;
+          if (s > bs && this.grass[i] > 0.1) {
+            bs = s;
+            best2 = i;
+          }
+        }
+        if (best2 < 0) return false;
+        a.st = "graze";
+        a.tx = best2 % W + 0.5;
+        a.ty = (best2 / W | 0) + 0.5;
+        a.t = 0;
+        return true;
+      }
+      const R = a.sp === "monkey" ? 8 : 5;
+      let best = null, bd = 1e9, tree = null, td = 1e9;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        const o = this.objs[this.objAt[(y0 + dy) * W + x0 + dx]];
+        if (!o) continue;
+        const d = dx * dx + dy * dy;
+        if (o.k === "fruit" ? true : a.sp === "monkey" && PL[o.k] && o.fruit >= 1 && o.size >= 0.8) {
+          if (d < bd) {
+            bd = d;
+            best = o;
+          }
+        } else if (a.sp === "monkey" && PL[o.k] && o.size > 0.5 && d < td) {
+          td = d;
+          tree = o;
+        }
+      }
+      if (!best && a.sp === "monkey" && a.hunger > 55) best = tree;
+      if (best) {
+        a.st = "fruit";
+        a.tx = best.x + 0.5;
+        a.ty = best.y + 0.5;
+        return true;
+      }
+      if (a.sp === "pig") {
+        for (let k = 0; k < 6; k++) {
+          const x = a.x + (rng() - 0.5) * 5, y = a.y + (rng() - 0.5) * 5, i = (y | 0) * W + (x | 0);
+          if (this.pass(x, y) && this.moist[i] > 0.35 && !this.sand[i] && !this.rock[i] && this.water[i] < 0.1 && !this.rooted[i]) {
+            a.st = "root";
+            a.tx = x;
+            a.ty = y;
+            a.t = 0;
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    // The leopard: alone, on its own ground, asleep by day, hunting from dusk.
+    thinkLeopard(a, S) {
+      const g = a.g, rng = this.rng, p = this.player, hr = this.hour;
+      if (a.mom && a.age < S.adult) {
+        const m = this.byId(a.mom);
+        if (m && !m.dead) {
+          if (m.st === "feed" && a.hunger > 10) a.hunger -= 1.5;
+          if (a.hunger > 60) a.hunger = 60;
+          if (m.st === "drink") a.thirst = Math.min(a.thirst, 20);
+          const d = Math.hypot(m.x - a.x, m.y - a.y);
+          if (d > 3) this.walk(a, m.x + (rng() - 0.5) * 3, m.y + (rng() - 0.5) * 3, d > 6);
+          else a.st = m.st === "sleep" ? "sleep" : "idle";
+          return;
+        }
+        a.mom = 0;
+        g.hx = a.x;
+        g.hy = a.y;
+      }
+      if (a.st === "chase" || a.st === "drink") return;
+      const dP = p.dead ? 99 : Math.hypot(p.x - a.x, p.y - a.y);
+      if (a.hurt > 0 && a.hp < S.hp * 0.55 && dP < 12) return this.flee(a, p, S, false);
+      for (const f of this.fires) if (f.fuel > 0 && Math.abs(f.x - a.x) < 5 && Math.abs(f.y - a.y) < 5) {
+        a.target = null;
+        this.ev(f.i, "firefear");
+        return this.flee(a, f, S, false);
+      }
+      if (a.hunger < 35) a.cond = Math.min(100, a.cond + 0.06);
+      else if (a.hunger > 60) a.cond = Math.max(0, a.cond - 0.08);
+      if (a.age >= S.adult && !a.preg && a.cool <= 0 && a.cond > 80 && this.leopards.length >= 2 && this.leopards.length < Math.max(3, Math.round(this.landList.length / 9e3))) {
+        a.preg = Math.round(S.gest * DAY);
+        a.cond = 0;
+      }
+      if (a.thirst > 55) {
+        if (this.goDrink(a, 3)) return;
+        const w = this.waterNear(a.x, a.y);
+        if (w) return this.walk(a, w.x, w.y, a.thirst > 80);
+      }
+      if (a.st === "feed") return;
+      const active = hr >= 17 || hr < 8;
+      if (a.hunger > 40 && a.cdl <= 0 && (active || a.hunger > 70)) {
+        if (a.kill && !a.kill.gone && a.kill.meat > 0) {
+          a.st = "feed";
+          a.t = 0;
+          return;
+        }
+        a.kill = null;
+        let best = null, bd = S.sense * (this.night > 0.5 ? 1 : 0.8);
+        for (const o of this.animals) {
+          if (o.sp === "leopard" || o.dead) continue;
+          const d = Math.hypot(o.x - a.x, o.y - a.y) * (o.age < SP[o.sp].adult ? 0.8 : 1) * (o.sp === "monkey" && this.shade[(o.y | 0) * W + (o.x | 0)] ? 1.5 : 1);
+          if (d < bd) {
+            bd = d;
+            best = o;
+          }
+        }
+        const safe = p.held === "torch" || this.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.y - p.y) < 6);
+        if (!p.dead && dP < 11 && a.hunger > 60 && this.night > 0.4 && (!safe || a.hunger > 90) && (!best || dP < bd)) best = p;
+        if (best) {
+          a.st = "stalk";
+          a.target = best;
+          a.t = 0;
+          return;
+        }
+        if (a.st !== "prowl" || rng() < 0.03) {
+          let tg = null, td = 1e9;
+          for (const o of this.groups) if (o.sp !== "leopard" && o.members.length) {
+            const d = Math.hypot(o.cx - a.x, o.cy - a.y) + (Math.hypot(o.cx - g.hx, o.cy - g.hy) > S.range ? 40 : 0);
+            if (d < td) {
+              td = d;
+              tg = o;
+            }
+          }
+          if (tg) {
+            a.st = "prowl";
+            a.tx = tg.cx + (rng() - 0.5) * 10;
+            a.ty = tg.cy + (rng() - 0.5) * 10;
+          }
+        }
+        return;
+      }
+      if (!active || a.hunger <= 40) {
+        if (!g.den || rng() < 2e-3) g.den = this.pickDen(g);
+        const d = Math.hypot(g.den.x - a.x, g.den.y - a.y);
+        if (d > 3) {
+          if (a.st !== "walk") this.walk(a, g.den.x, g.den.y);
+        } else a.st = active ? "idle" : "sleep";
+        if (dP < 4 && a.st === "sleep") a.st = "idle";
+      } else if (a.st !== "walk" && rng() < 0.05) this.walk(a, g.hx + (rng() - 0.5) * S.range, g.hy + (rng() - 0.5) * S.range);
+    }
+    runLeopard(a, S) {
+      const p = this.player, T = a.target;
+      if (a.st === "prowl") {
+        if (this.move(a, a.tx, a.ty, S.walk) || a.stuck > 20) {
+          a.st = "idle";
+          a.stuck = 0;
+        }
+        return;
+      }
+      if (a.st === "feed") {
+        const c = a.kill;
+        if (!c || c.gone || c.meat <= 0 || a.hunger < 4) {
+          a.st = "idle";
+          return;
+        }
+        if (this.move(a, c.x + 0.5, c.y + 0.5, S.walk) && ++a.t % 30 === 0) {
+          c.meat--;
+          a.hunger = Math.max(0, a.hunger - 18);
+          if (c.meat <= 0) this.delObj(c);
+        }
+        return;
+      }
+      if (!T || T.dead) {
+        a.st = "idle";
+        a.target = null;
+        return;
+      }
+      const d = Math.hypot(T.x - a.x, T.y - a.y);
+      if (a.st === "stalk") {
+        a.t++;
+        if (d > 20 || a.t > 600) {
+          a.st = "idle";
+          a.target = null;
+          a.cdl = 200;
+          return;
+        }
+        if (d < 3.4 || T.st === "flee" && d < 6) {
+          a.st = "chase";
+          a.t = 0;
+          if (T === p) this.say("A leopard is on you. Get to a fire, or fight.", "bad", a.x, a.y);
+          return;
+        }
+        this.move(a, T.x, T.y, S.walk * 0.75);
+        return;
+      }
+      a.t++;
+      this.move(a, T.x, T.y, S.run * (T === p ? 0.8 : 1));
+      if (d < 0.9) {
+        if (T === p) {
+          this.hurtPlayer(26, "leopard");
+          a.st = "stalk";
+          a.t = 0;
+          a.cdl = 0;
+          if (p.dead) {
+            a.target = null;
+            a.st = "idle";
+            a.hunger = Math.max(0, a.hunger - 50);
+          } else {
+            const ang = Math.atan2(a.y - p.y, a.x - p.x);
+            a.x += Math.cos(ang) * 0.5;
+            a.y += Math.sin(ang) * 0.5;
+            this.walk(a, a.x + Math.cos(ang) * 3, a.y + Math.sin(ang) * 3, true);
+            a.target = null;
+            a.cdl = 25;
+          }
+          return;
+        }
+        const easy = T.age < SP[T.sp].adult || T.hp < SP[T.sp].hp * 0.6 || T.hunger > 85;
+        if (this.rng() < (easy ? 0.9 : T.sp === "pig" ? 0.4 : 0.6)) {
+          this.stats.kills++;
+          a.kill = this.die(T, "leopard");
+          a.target = null;
+          a.st = a.kill ? "feed" : "idle";
+          a.t = 0;
+          this.addFear(T.x, T.y, 0.8);
+        } else {
+          a.st = "idle";
+          a.target = null;
+          a.cdl = 500;
+        }
+      } else if (a.t > 50) {
+        a.st = "idle";
+        a.target = null;
+        a.cdl = 400;
+      }
+    }
+    // ---------- the castaway ----------
+    walkable(x, y) {
+      const i = (y | 0) * W + (x | 0);
+      return x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && !this.sea[i] && !this.block[i];
+    }
+    playerMove(dx, dy, dt) {
+      const p = this.player;
+      if (p.dead || p.asleep) return;
+      const i = (p.y | 0) * W + (p.x | 0), wd = this.water[i];
+      const sp = 3.5 * (p.energy < 10 ? 0.65 : 1) * (wd > 0.6 ? 0.45 : wd > 0.1 ? 0.8 : 1) * (p.hp < 25 ? 0.8 : 1) * dt;
+      const nx = p.x + dx * sp, ny = p.y + dy * sp;
+      if (this.walkable(nx, p.y)) p.x = nx;
+      if (this.walkable(p.x, ny)) p.y = ny;
+      if (Math.abs(dx) > 0.1) p.face = dx > 0 ? 1 : -1;
+    }
+    reveal() {
+      const p = this.player, x0 = p.x | 0, y0 = p.y | 0, R = 16;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        if (dx * dx + dy * dy > R * R) continue;
+        const x = x0 + dx, y = y0 + dy;
+        if (x >= 0 && y >= 0 && x < W && y < H) this.seen[y * W + x] = 1;
+      }
+    }
+    hurtPlayer(n, cause) {
+      const p = this.player;
+      if (p.dead) return;
+      p.hp -= n;
+      p.hurtT = 6;
+      p.cause = cause;
+      if (p.asleep) {
+        p.asleep = false;
+        this.say("You wake in pain.", "bad");
+      }
+      if (p.hp <= 0) {
+        p.hp = 0;
+        p.dead = true;
+        this.out.push({ k: "dead", cause });
+      }
+    }
+    respawn() {
+      const p = this.player, s = p.spawn;
+      p.dead = false;
+      p.asleep = false;
+      p.hp = 60;
+      p.hunger = 45;
+      p.thirst = 45;
+      p.energy = 70;
+      p.x = s.x;
+      p.y = s.y;
+      for (const k of ["guava", "fig", "coconut", "meat", "cooked"]) p.inv[k] = 0;
+    }
+    stepPlayer() {
+      const p = this.player;
+      if (p.dead) return;
+      if (p.cd > 0) p.cd--;
+      if (p.hurtT > 0) p.hurtT--;
+      p.hunger = Math.min(100, p.hunger + 100 / 12e3);
+      p.thirst = Math.min(100, p.thirst + 100 / 8400 * (1 + 0.3 * this.dry));
+      if (p.asleep) {
+        p.energy = Math.min(100, p.energy + 100 / 2700);
+        if (this.night < 0.05 && p.energy > 60 || p.hunger > 93 || p.thirst > 93) {
+          p.asleep = false;
+          this.goal.slept++;
+          this.say(p.hunger > 93 || p.thirst > 93 ? "Hunger and thirst wake you." : `You wake. Day ${this.dayNum}.`, "you");
+        }
+      } else p.energy = Math.max(0, p.energy - 100 / (1.3 * DAY));
+      if (p.hunger >= 100) this.hurtPlayer(0.02, "hunger");
+      if (p.thirst >= 100) this.hurtPlayer(0.03, "thirst");
+      if (p.hunger < 60 && p.thirst < 60 && p.hp < 100) p.hp += p.asleep ? 0.03 : 0.012;
+      if (this.burn[(p.y | 0) * W + (p.x | 0)]) this.hurtPlayer(1.5, "fire");
+      if (this.tick % 5 === 0) this.reveal();
+    }
+    eat(k) {
+      const p = this.player, F = FOOD[k];
+      if (!F || p.inv[k] <= 0 || p.dead) return;
+      p.inv[k]--;
+      p.hunger = Math.max(0, p.hunger - F.hunger);
+      if (F.thirst) p.thirst = Math.max(0, p.thirst - F.thirst);
+      if (F.hp) p.hp = clamp(p.hp + F.hp, 1, 100);
+      if (F.seed) p.inv[F.seed]++;
+      this.goal.ate++;
+      this.out.push({ k: "float", x: p.x, y: p.y - 1, t: F.seed ? "+1 seed" : "eaten" });
+      if (F.say && !this["said_" + k]) {
+        this["said_" + k] = 1;
+        this.say(F.say, "you");
+      }
+    }
+    drinkShell() {
+      const p = this.player;
+      if (p.shell > 0) {
+        p.shell--;
+        p.thirst = Math.max(0, p.thirst - 35);
+        this.out.push({ k: "float", x: p.x, y: p.y - 1, t: "drank" });
+      } else this.say("The shell is empty. Fill it at fresh water.", "you");
+    }
+    craft(id) {
+      const p = this.player, R = RECIPES.find((r) => r.id === id);
+      if (!R) return false;
+      for (const k in R.cost) if ((p.inv[k] || 0) < R.cost[k]) return false;
+      for (const k in R.cost) p.inv[k] -= R.cost[k];
+      if (R.tool) {
+        p.tools[id] = true;
+        p.held = id;
+      } else {
+        p.inv[id] += R.gives || 1;
+        p.held = id;
+      }
+      this.goal["made_" + id] = 1;
+      return true;
+    }
+    sleep() {
+      const p = this.player;
+      if (this.night < 0.3 && p.energy > 45) return this.say("It is light and you are not tired yet.", "you");
+      p.asleep = true;
+    }
+    throwSpear(a) {
+      const p = this.player;
+      if (p.cd > 0 || p.dead || a.dead) return;
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      if (d > 5.6) return;
+      p.cd = 12;
+      p.energy = Math.max(0, p.energy - 0.5);
+      const hit = this.rng() < 0.95 - 0.1 * d + (a.st === "flee" ? -0.1 : 0.12);
+      this.out.push({ k: "spear", x0: p.x, y0: p.y, x1: a.x, y1: a.y, hit });
+      if (!hit) {
+        if (a.sp !== "leopard") this.flee(a, p, SP[a.sp], true);
+        return;
+      }
+      a.hp -= 60;
+      a.hurt = 600;
+      this.addFear(a.x, a.y, 0.5);
+      this.out.push({ k: "float", x: a.x, y: a.y - 1, t: "hit" });
+      if (a.hp <= 0) {
+        const c = this.die(a, "spear");
+        this.stamp("hunt", a.x | 0, a.y | 0, 9);
+        if (a.sp === "leopard") this.say("The leopard is dead. Nothing hunts this ground now but you.", "eco", a.x, a.y);
+        return c;
+      }
+      if (a.sp === "leopard") {
+        if (a.hp > SP.leopard.hp * 0.55) {
+          a.st = "stalk";
+          a.target = p;
+          a.t = 0;
+        }
+      } else this.flee(a, p, SP[a.sp], true);
+    }
+    // The one verb: do the sensible thing with what is in hand, at this tile.
+    useAt(tx, ty) {
+      const p = this.player;
+      if (p.dead || p.asleep || p.cd > 0) return;
+      if (tx < 2 || ty < 2 || tx >= W - 2 || ty >= H - 2) return;
+      const i = ty * W + tx, held = p.held, o = this.objs[this.objAt[i]], inv = p.inv, G = this.goal;
+      const F = (t) => this.out.push({ k: "float", x: tx + 0.5, y: ty, t });
+      p.cd = 3;
+      if (o) {
+        switch (o.k) {
+          case "stone":
+            inv.stone++;
+            G.stone++;
+            this.delObj(o);
+            return F("+1 stone");
+          case "stick":
+            inv.wood++;
+            G.wood++;
+            this.delObj(o);
+            return F("+1 wood");
+          case "fruit":
+            inv[o.type]++;
+            this.delObj(o);
+            return F("+1 " + o.type);
+          case "carcass":
+            o.meat--;
+            inv.meat++;
+            p.cd = 6;
+            if (o.meat <= 0) this.delObj(o);
+            return F("+1 meat");
+          case "fire":
+            if (inv.meat > 0 && o.fuel > 0) {
+              inv.meat--;
+              inv.cooked++;
+              return F("cooked");
+            }
+            if (inv.wood > 0 && o.fuel < DAY * 1.6) {
+              inv.wood--;
+              o.fuel += DAY * 0.35;
+              return F("fed the fire");
+            }
+            return this.say(o.fuel > 0 ? "The fire is burning well. Bring raw meat to cook." : "The fire is out. It needs wood.", "you");
+          case "shelter":
+            return this.sleep();
+          case "fence":
+            this.delObj(o);
+            inv.fence++;
+            return F("+1 fence");
+        }
+        if (PL[o.k]) {
+          const P = PL[o.k];
+          if (held === "axe") {
+            p.cd = 5;
+            p.energy = Math.max(0, p.energy - 0.3);
+            if (++o.chop < Math.ceil(P.chop * Math.max(0.3, o.size))) return F("chop");
+            const wood = Math.max(1, Math.round(P.wood * o.size)), fr = Math.floor(o.fruit);
+            inv.wood += wood;
+            G.wood += wood;
+            if (fr > 0) inv[FRUIT[o.k]] += fr;
+            this.delObj(o);
+            this.stamp("cut", tx, ty, 3);
+            G.felled = 1;
+            return F(`+${wood} wood` + (fr ? `, +${fr} ${FRUIT[o.k]}` : ""));
+          }
+          if (held === "torch") {
+            if (this.ignite(i)) {
+              this.stamp("fire", tx, ty, 2);
+              return F("alight");
+            }
+            return this.say("Too green and damp to burn.", "you");
+          }
+          if (held === "shell" && p.shell > 0) {
+            p.shell--;
+            this.moist[i] = Math.min(1, this.moist[i] + 0.5);
+            o.dryT = Math.max(0, o.dryT - 60);
+            return F("watered");
+          }
+          if (o.fruit >= 1 && o.size >= 0.8) {
+            o.fruit -= 1;
+            inv[FRUIT[o.k]]++;
+            return F("+1 " + FRUIT[o.k]);
+          }
+          return this.say(o.size < 0.8 ? "Still growing." : o.k === "guava" && this.dry > 0.7 ? "Guava does not fruit in the dry season." : "No ripe fruit on it. An axe would bring it down for wood.", "you");
+        }
+      }
+      const wet = this.water[i] > 4e-3 && !this.sea[i];
+      switch (held) {
+        case "shovel":
+          if (this.sea[i] || this.water[i] > 0.7 || this.h[i] < -0.9) return this.say("You cannot dig here.", "you");
+          this.h[i] -= 0.5;
+          inv.earth++;
+          this.grass[i] = 0;
+          this.dug[i] = Math.min(4, this.dug[i] + 1);
+          p.energy = Math.max(0, p.energy - 0.4);
+          p.cd = 4;
+          G.dug = (G.dug || 0) + 1;
+          this.stamp("ditch", tx, ty, 3, true);
+          {
+            let surf = -1;
+            for (const d of NB4) if (this.water[i + d] > 4e-3 && !this.sea[i + d]) surf = Math.max(surf, this.h[i + d] + this.water[i + d]);
+            if (surf > 0 && this.h[i] > surf - 0.02 && this.water[i] < 4e-3) this.say("Still higher than the water beside it. Water will not climb: dig again.", "you");
+          }
+          return F("+1 earth");
+        case "earth": {
+          if (inv.earth <= 0 || this.sea[i]) return;
+          if (Math.hypot(p.x - tx - 0.5, p.y - ty - 0.5) < 0.75) return this.say("Step off the tile first.", "you");
+          let nearW = -1;
+          for (let dy = -2; dy <= 2 && nearW < 0; dy++) for (let dx = -2; dx <= 2; dx++) if (this.water[i + dy * W + dx] > 4e-3) {
+            nearW = i + dy * W + dx;
+            break;
+          }
+          const hadWater = wet ? i : nearW;
+          this.h[i] += 0.5;
+          inv.earth--;
+          this.grass[i] = 0;
+          this.dug[i] = 0;
+          p.cd = 4;
+          if (!inv.earth) p.held = p.tools.shovel ? "shovel" : "hand";
+          if (hadWater >= 0) {
+            this.stamp("dam", tx, ty, 4, hadWater);
+            G.dammed = 1;
+          }
+          return F("earth set");
+        }
+        case "shell":
+          if (wet) {
+            p.shell = 3;
+            return F("shell filled");
+          }
+          if (p.shell > 0) {
+            p.shell--;
+            this.moist[i] = Math.min(1, this.moist[i] + 0.5);
+            return F("poured");
+          }
+          return this.say("The shell is empty. Fill it at fresh water.", "you");
+        case "seed_guava":
+        case "seed_fig":
+        case "coconut": {
+          const type = held === "coconut" ? "palm" : held.slice(5);
+          if (inv[held] <= 0) return;
+          if (!this.canPlant(i, type, 1)) return this.say(this.sand[i] && type !== "palm" ? "Only palms grow in sand." : "No room to plant here.", "you");
+          const pl = this.addPlant(type, tx, ty, 0.05);
+          pl.mine = true;
+          inv[held]--;
+          if (!inv[held]) p.held = "hand";
+          this.stamp("plant", tx, ty, 4);
+          G.planted = 1;
+          if (type !== "palm" && this.moist[i] < PL[type].need) this.say("The soil is dry here. It will need water to grow.", "you");
+          return F("planted");
+        }
+        case "fire":
+        case "fence":
+        case "shelter": {
+          if (inv[held] <= 0 || this.sea[i] || this.water[i] > 0.05) return this.say("Not in the water.", "you");
+          if (Math.hypot(p.x - tx - 0.5, p.y - ty - 0.5) < 0.75 && held !== "fire") return this.say("Step off the tile first.", "you");
+          const b = this.addObj(held === "fire" ? { k: "fire", fuel: DAY * 0.6 } : { k: held }, i);
+          if (!b) return;
+          inv[held]--;
+          this.grass[i] = 0;
+          if (held === "fire") {
+            this.fires.push(b);
+            this.stamp("camp", tx, ty, 8);
+            G.fire = 1;
+            for (const d of NB8) if (this.fuelAt(i + d) > 0.6) {
+              this.say("Dry grass touches your fire. Pull it up, or it may catch.", "bad");
+              break;
+            }
+          } else {
+            this.block[i] = 1;
+            if (held === "shelter") {
+              this.stamp("camp", tx, ty, 8);
+              p.spawn = { x: tx + 0.5, y: ty + 1.5 };
+              G.shelter = 1;
+              this.say("Your lean-to is up. Tap it to sleep. You will wake here if you die.", "you");
+            }
+          }
+          if (!inv[held]) p.held = "hand";
+          return F("built");
+        }
+        case "torch":
+          if (this.ignite(i)) {
+            this.stamp("fire", tx, ty, 2);
+            G.burned = 1;
+            return F("alight");
+          }
+          if (!wet) return this.say("Nothing here dry enough to burn.", "you");
+      }
+      if (wet) {
+        p.thirst = Math.max(0, p.thirst - 35);
+        G.drank++;
+        p.cd = 4;
+        return F("drank");
+      }
+      if (this.sea[i]) return this.say("Salt water. You cannot drink it.", "you");
+      if (this.grass[i] >= 0.35) {
+        this.grass[i] -= 0.3;
+        inv.fiber++;
+        G.fiber++;
+        return F("+1 grass");
+      }
+      p.cd = 0;
+    }
+    // ---------- one tick ----------
+    step() {
+      this.tick++;
+      this.setClock();
+      this.stepWater(1);
+      if (this.tick % 6 === 0) this.stepMoist();
+      this.stepStorms();
+      this.stepTiles(this.tick % 60);
+      this.stepPlants();
+      if (this.burning.length) this.stepFire();
+      if (this.tick % 300 === 0) {
+        this.computeWaterDist();
+        if (this.shadeDirty) this.refreshShade();
+      }
+      if (this.tick % 100 === 50) for (let k = 0; k < this.fear.length; k++) this.fear[k] *= 0.985;
+      for (let k = this.groups.length - 1; k >= 0; k--) {
+        const g = this.groups[k];
+        if (!g.members.length) {
+          this.groups.splice(k, 1);
+          continue;
+        }
+        if ((this.tick + k * 7) % 40 === 0) this.mind(g);
+      }
+      const A2 = this.animals;
+      for (let k = 0; k < A2.length; k++) if (!A2[k].dead) this.stepAnimal(A2[k]);
+      if (this.tick % 50 === 0) this.animals = A2.filter((a) => !a.dead);
+      this.stepPlayer();
+    }
+    counts() {
+      const c = { goat: 0, pig: 0, monkey: 0, leopard: 0 };
+      for (const a of this.animals) if (!a.dead) c[a.sp]++;
+      return c;
+    }
+  };
+
+  // src/game.js
+  var $ = (id) => document.getElementById(id);
+  var canvas = $("c");
+  var ctx = canvas.getContext("2d");
+  var sim = null;
+  var cw = 0;
+  var ch = 0;
+  var dpr = 1;
+  var Z = 2;
+  var TS = 24;
+  var started = false;
+  var mapOpened = false;
+  var cam = { x: 0, y: 0 };
+  var A = 12;
+  var clamp2 = (v, a, b) => v < a ? a : v > b ? b : v;
+  var hsh = (x, y) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) / 4294967296;
+  function sprite(rows, pal, outline = "#191713") {
+    const w = rows[0].length, h = rows.length, c = document.createElement("canvas");
+    c.width = w + 2;
+    c.height = h + 2;
+    const g = c.getContext("2d"), on = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] !== ".";
+    if (outline) {
+      g.fillStyle = outline;
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x + 1, y + 1, 1, 1);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = rows[y][x];
+      if (k !== ".") {
+        g.fillStyle = pal[k];
+        g.fillRect(x + 1, y + 1, 1, 1);
+      }
+    }
+    return c;
+  }
+  var SPR = {};
+  function buildSprites() {
+    SPR.goat = sprite([
+      "...........hh...",
+      "..........h..h..",
+      "..........wwwh..",
+      ".........wwwkww.",
+      ".wwwwwwwwwwwwww.",
+      "wwwwwwwwwwwww.b.",
+      "wwwwwwwwwwwww...",
+      "wggggggggggww...",
+      ".gggggggggg.....",
+      ".ww.ww..ww.ww...",
+      ".ww.ww..ww.ww...",
+      ".dd.dd..dd.dd..."
+    ], { w: "#f2ecd9", g: "#cfc7b0", h: "#6b5b47", k: "#191713", d: "#3a3128", b: "#d8d0ba" });
+    SPR.pig = sprite([
+      "...mmmmmmm......",
+      "..ddddddddddm...",
+      ".dddddddddddddd.",
+      "ddddddddddddkdpp",
+      "dddddddddddddwpp",
+      "deeeeeeeeeeddd..",
+      ".eeeeeeeeeee....",
+      ".dd.dd..dd.dd...",
+      ".dd.dd..dd.dd..."
+    ], { d: "#4d3b33", e: "#6a544b", m: "#231c19", k: "#0c0a09", p: "#e0a093", w: "#f4efe2" });
+    SPR.monkey = sprite([
+      "......mmmm.",
+      ".....mffffm",
+      ".....mfkfkm",
+      "t....mffffm",
+      "t.....mmmm.",
+      "t....mmmmm.",
+      "t...mmmmmmm",
+      "t...mmfffmm",
+      ".t..mmfffmm",
+      ".tt.mmmmmmm",
+      "..ttmm...mm",
+      "....ff...ff"
+    ], { m: "#96704e", f: "#edd0a8", k: "#191713", t: "#7a5a3e" });
+    SPR.leopard = sprite([
+      ".................aa.",
+      "t...............aaaa",
+      "t.aaaaaaaaaaaaaaakaa",
+      "t.asaasaasaasaaaaaan",
+      ".taaasaasaasaasaaa..",
+      "..aasaasaasaasaay...",
+      "..ayyyyyyyyyyyya....",
+      "..aa.aa.....aa.aa...",
+      "..aa.aa.....aa.aa...",
+      "..ss.ss.....ss.ss..."
+    ], { a: "#eab23c", s: "#4f3416", k: "#0c0a09", n: "#2a1c12", t: "#eab23c", y: "#f7e2a0" });
+    const body = ["...hhhh...", "..hhhhhh..", "..hsssss..", "..skssks..", "..ssssss..", "...ssss...", ".rrrrrrrr.", "srrrrrrrrs", "srrrrrrrrs", "s.rrrrrr.s", "..bbbbbb.."];
+    const pp = { h: "#3b2a1e", s: "#e9b98c", k: "#191713", r: "#d8483a", b: "#3d5a8a" };
+    SPR.you = [sprite([...body, "..bb..bb..", "..bb..bb..", "..ss..ss.."], pp), sprite([...body, "..bb..bb..", "..ss..bb..", "......ss.."], pp), sprite([...body, "..bb..bb..", "..bb..ss..", "..ss......"], pp)];
+    SPR.stone = sprite([".ggg..", "gGGGg.", "gGGGGg", ".gggg."], { g: "#8b8c88", G: "#b9bab4" });
+    SPR.stick = sprite(["......bb", "....bbb.", "..bbb...", "bbb....."], { b: "#8a6238" });
+    SPR.guavaF = sprite([".y.", "yyy", ".y."], { y: "#f1d64f" });
+    SPR.figF = sprite([".p.", "ppp", ".p."], { p: "#a2457c" });
+    SPR.coconutF = sprite([".cc.", "cccc", "cccc", ".cc."], { c: "#7a5a3a" });
+    SPR.carcass = sprite(["..rrrrr...", ".rwrwrwr..", "rrwrwrwrr.", ".rrrrrrrw."], { r: "#a8483c", w: "#f1e9d6" });
+    SPR.fence = sprite(["b...b...b...", "bbbbbbbbbbbb", "b...b...b...", "bbbbbbbbbbbb", "b...b...b...", "b...b...b..."], { b: "#9a7244" });
+    SPR.firepit = sprite(["..gg.gg...", ".gbbbbbgg.", "gbbkkbbbg.", ".gggggg..."], { g: "#8b8c88", b: "#6a4a2a", k: "#2a211a" });
+    SPR.sapling = sprite(["..l..", ".lll.", "l.s.l", "..s..", "..s.."], { l: "#7fd05c", s: "#6a8a3a" });
+    {
+      const rows = [];
+      for (let y = 0; y < 14; y++) {
+        let r = "";
+        const half = 2 + y * 0.62;
+        for (let x = 0; x < 22; x++) {
+          const d = Math.abs(x - 10.5);
+          r += d > half ? "." : y > 8 && d < 2.6 ? "k" : (x + y) % 4 === 0 ? "s" : y % 3 === 0 ? "L" : "l";
+        }
+        rows.push(r);
+      }
+      SPR.shelter = sprite(rows, { l: "#5e8c3e", L: "#4a7332", s: "#8a6238", k: "#1d1a14" });
+    }
+    const blob = (g, cx, cy, rx, ry, cols, seed) => {
+      for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+        const nx = (x - cx) / rx, ny = (y - cy) / ry, d = nx * nx + ny * ny + (hsh(x + seed, y) - 0.5) * 0.3;
+        if (d >= 1) continue;
+        const light = -nx * 0.5 - ny * 0.8 + (hsh(x, y + seed) - 0.5) * 0.6;
+        g.fillStyle = d > 0.8 ? cols[3] : light > 0.4 ? cols[0] : light > -0.3 ? cols[1] : cols[2];
+        g.fillRect(x, y, 1, 1);
+      }
+    };
+    const cv = (w, h) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return c;
+    };
+    {
+      const c = cv(42, 46), g = c.getContext("2d");
+      g.fillStyle = "#191713";
+      g.fillRect(18, 28, 7, 18);
+      g.fillStyle = "#6e4f33";
+      g.fillRect(19, 28, 5, 17);
+      g.fillStyle = "#8a6642";
+      g.fillRect(19, 28, 2, 17);
+      const cols = ["#5fae4a", "#3f8a3a", "#2c6a30", "#1c3f22"];
+      blob(g, 12, 20, 11, 9, cols, 3);
+      blob(g, 30, 20, 11, 9, cols, 7);
+      blob(g, 21, 13, 14, 12, cols, 11);
+      SPR.fig = c;
+      SPR.figDots = [[10, 18], [30, 16], [20, 8], [15, 24], [27, 25], [22, 18], [34, 22], [8, 23]];
+    }
+    {
+      const c = cv(30, 36), g = c.getContext("2d");
+      for (let y = 12; y < 36; y++) {
+        const x = 14 + Math.round(Math.sin((36 - y) / 9) * 2);
+        g.fillStyle = "#191713";
+        g.fillRect(x - 1, y, 5, 1);
+        g.fillStyle = y % 3 ? "#9a7a52" : "#7c6040";
+        g.fillRect(x, y, 3, 1);
+      }
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI / 2 + (k - 3) * 0.62;
+        for (let t = 0; t < 13; t++) {
+          const x = 17 + Math.cos(a) * t, y = 11 + Math.sin(a) * t * 0.75 + t * t * 0.035;
+          g.fillStyle = "#1c3f22";
+          g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+        }
+      }
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI / 2 + (k - 3) * 0.62;
+        for (let t = 0; t < 13; t++) {
+          const x = 17 + Math.cos(a) * t, y = 11 + Math.sin(a) * t * 0.75 + t * t * 0.035;
+          g.fillStyle = k % 2 ? "#58a848" : "#7cc65a";
+          g.fillRect(Math.round(x), Math.round(y), 1, 1);
+        }
+      }
+      SPR.palm = c;
+      SPR.palmDots = [[15, 12], [18, 13], [16, 15]];
+    }
+    {
+      const c = cv(16, 13), g = c.getContext("2d");
+      blob(g, 8, 7, 7.5, 5.5, ["#9bd66a", "#6fb552", "#4f9440", "#254d24"], 5);
+      SPR.guava = c;
+      SPR.guavaDots = [[4, 6], [10, 4], [8, 9], [12, 8]];
+    }
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = window.innerWidth;
+    ch = window.innerHeight;
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    Z = cw < 700 ? 2 : 3;
+    TS = A * Z;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener("resize", resize);
+  var sx = (wx) => Math.round(((wx - cam.x) * TS + cw / 2) * dpr) / dpr;
+  var sy = (wy) => Math.round(((wy - cam.y) * TS + ch / 2) * dpr) / dpr;
+  function groundRGB(i, x, y) {
+    const s = sim, m = s.moist[i];
+    let r, g, b;
+    if (s.rock[i]) {
+      r = 134;
+      g = 134;
+      b = 128;
+    } else if (s.sand[i]) {
+      r = 234 - m * 30;
+      g = 216 - m * 30;
+      b = 164 - m * 30;
+    } else {
+      r = 196 - m * 100;
+      g = 166 - m * 92;
+      b = 116 - m * 66;
+      const gr = s.grass[i];
+      if (gr > 0.03) {
+        const hl = s.gh[i];
+        let gr_, gg, gb;
+        if (hl > 0.5) {
+          const k2 = (hl - 0.5) * 2;
+          gr_ = 196 - 118 * k2;
+          gg = 180 - 26 * k2;
+          gb = 88 - 22 * k2;
+        } else {
+          const k2 = hl * 2;
+          gr_ = 154 + 42 * k2;
+          gg = 148 + 32 * k2;
+          gb = 124 - 36 * k2;
+        }
+        const c = clamp2(gr * 1.3, 0, 1);
+        r += (gr_ - r) * c;
+        g += (gg - g) * c;
+        b += (gb - b) * c;
+        if (gr > 0.8 && hl > 0.5) {
+          r -= 8;
+          g -= 6;
+          b -= 6;
+        }
+      }
+    }
+    if (s.dug[i]) {
+      r *= 0.84;
+      g *= 0.84;
+      b *= 0.84;
+    }
+    if (s.ash[i]) {
+      const k2 = s.ash[i] / 120 * 0.72;
+      r += (52 - r) * k2;
+      g += (48 - g) * k2;
+      b += (46 - b) * k2;
+    }
+    const k = (0.8 + 0.2 * clamp2(s.h[i] / 11, 0, 1)) * (0.97 + 0.06 * hsh(x, y));
+    return [r * k, g * k, b * k];
+  }
+  function drawGround(t) {
+    const s = sim, x0 = Math.floor(cam.x - cw / 2 / TS) - 1, x1 = Math.ceil(cam.x + cw / 2 / TS), y0 = Math.floor(cam.y - ch / 2 / TS) - 1, y1 = Math.ceil(cam.y + ch / 2 / TS);
+    const wave = Math.floor(t * 1.4);
+    for (let y = y0; y <= y1; y++) {
+      const py = sy(y), ph = sy(y + 1) - py;
+      for (let x = x0; x <= x1; x++) {
+        const px = sx(x), pw = sx(x + 1) - px;
+        if (x < 0 || y < 0 || x >= W || y >= H) {
+          ctx.fillStyle = "#1c5f8c";
+          ctx.fillRect(px, py, pw, ph);
+          continue;
+        }
+        const i = y * W + x;
+        if (s.sea[i]) {
+          const shore = x > 1 && y > 1 && x < W - 2 && y < H - 2 && !(s.sea[i - 1] && s.sea[i + 1] && s.sea[i - W] && s.sea[i + W] && s.sea[i - 2] && s.sea[i + 2] && s.sea[i - 2 * W] && s.sea[i + 2 * W]);
+          ctx.fillStyle = shore ? "#3d9ab0" : "#1c5f8c";
+          ctx.fillRect(px, py, pw, ph);
+          if ((x * 3 + y * 7 + wave) % 13 === 0) {
+            ctx.fillStyle = shore ? "#bfe6e6" : "#3a7fa8";
+            ctx.fillRect(px + 2 * Z, py + 5 * Z, 5 * Z, Z);
+          }
+          continue;
+        }
+        const c = groundRGB(i, x, y);
+        ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+        ctx.fillRect(px, py, pw, ph);
+        const gr = s.grass[i], wd = s.wv[i];
+        if (wd > 25e-4) {
+          const a = clamp2(0.74 + wd * 1.2, 0.74, 0.95), d = clamp2(wd * 1.6, 0, 1);
+          ctx.fillStyle = `rgba(${78 - 40 * d | 0},${168 - 70 * d | 0},${232 - 52 * d | 0},${a})`;
+          ctx.fillRect(px, py, pw, ph);
+          if ((x * 5 + y * 3 + wave) % 5 === 0) {
+            ctx.fillStyle = "rgba(230,246,255,0.55)";
+            ctx.fillRect(px + (hsh(x, y) * 6 | 0) * Z, py + (hsh(y, x) * 9 | 0) * Z, 4 * Z, Z);
+          }
+        } else if (gr > 0.3 && !s.sand[i] && !s.rock[i]) {
+          const hl = s.gh[i], h1 = hsh(x, y + 9), h2 = hsh(x + 5, y);
+          ctx.fillStyle = hl > 0.5 ? "rgba(30,84,36,0.5)" : "rgba(104,96,60,0.5)";
+          ctx.fillRect(px + (h1 * 9 | 0) * Z, py + (h2 * 9 | 0) * Z, 2 * Z, Z);
+          ctx.fillRect(px + (h2 * 10 | 0) * Z, py + (h1 * 7 + 3 | 0) * Z, Z, 2 * Z);
+          if (gr > 0.75) {
+            ctx.fillStyle = hl > 0.5 ? "rgba(150,214,110,0.75)" : "rgba(214,204,150,0.7)";
+            ctx.fillRect(px + (h1 * 7 + 2 | 0) * Z, py + (h2 * 6 + 1 | 0) * Z, Z, 3 * Z);
+            ctx.fillRect(px + (h2 * 6 + 5 | 0) * Z, py + (h1 * 5 + 6 | 0) * Z, Z, 3 * Z);
+          }
+        } else if (s.rock[i]) {
+          ctx.fillStyle = "rgba(60,60,58,0.35)";
+          ctx.fillRect(px + (hsh(x, y + 2) * 7 | 0) * Z, py + (hsh(x + 3, y) * 8 | 0) * Z, 4 * Z, Z);
+        }
+        if (s.rooted[i]) {
+          ctx.fillStyle = "rgba(70,48,30,0.55)";
+          ctx.fillRect(px + 2 * Z, py + 3 * Z, 4 * Z, 2 * Z);
+          ctx.fillRect(px + 6 * Z, py + 7 * Z, 4 * Z, 2 * Z);
+        }
+        if (s.dung[i]) {
+          ctx.fillStyle = "#3b2a1c";
+          ctx.fillRect(px + 5 * Z, py + 6 * Z, 2 * Z, 2 * Z);
+        }
+        const hh = s.h[i] + (wd > 0.05 ? wd : 0);
+        if (y > 0 && !s.sea[i - W]) {
+          const d = s.h[i - W] - hh;
+          if (d > 0.4) {
+            ctx.fillStyle = `rgba(20,14,8,${clamp2(0.14 + d * 0.2, 0, 0.5)})`;
+            ctx.fillRect(px, py, pw, 3 * Z);
+          } else if (d < -0.4) {
+            ctx.fillStyle = "rgba(255,244,210,0.2)";
+            ctx.fillRect(px, py, pw, 2 * Z);
+          }
+        }
+        if (x > 0 && !s.sea[i - 1]) {
+          const d = s.h[i - 1] - hh;
+          if (d > 0.4) {
+            ctx.fillStyle = `rgba(20,14,8,${clamp2(0.08 + d * 0.15, 0, 0.4)})`;
+            ctx.fillRect(px, py, 2 * Z, ph);
+          }
+        }
+        if (s.burn[i]) {
+          const f = hsh(x + wave, y) * 3 | 0;
+          ctx.fillStyle = "#e4572e";
+          ctx.fillRect(px + Z, py + (3 + f) * Z, pw - 2 * Z, ph - (3 + f) * Z);
+          ctx.fillStyle = "#f6c544";
+          ctx.fillRect(px + 3 * Z, py + (6 + f) * Z, pw - 6 * Z, ph - (6 + f) * Z);
+        }
+      }
+    }
+    return [x0, x1, y0, y1];
+  }
+  var floats = [];
+  var pointers = [];
+  var spears = [];
+  function blit(c, wx, wy, scale, flip, alpha) {
+    const w = c.width * Z * scale, h = c.height * Z * scale, x = sx(wx) - w / 2, y = sy(wy) - h;
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    if (flip) {
+      ctx.save();
+      ctx.translate(x + w, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(c, 0, 0, w, h);
+      ctx.restore();
+    } else ctx.drawImage(c, x, y, w, h);
+    if (alpha < 1) ctx.globalAlpha = 1;
+  }
+  function shadow(wx, wy, r) {
+    ctx.fillStyle = "rgba(10,14,10,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(sx(wx), sy(wy), r * TS, r * TS * 0.42, 0, 0, 6.3);
+    ctx.fill();
+  }
+  function icon(wx, wy, text, color) {
+    ctx.font = `700 ${7 * Z}px "Pixelify Sans", ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#14110d";
+    ctx.strokeText(text, sx(wx), sy(wy));
+    ctx.fillStyle = color;
+    ctx.fillText(text, sx(wx), sy(wy));
+  }
+  function drawWorld(alpha, t, view) {
+    const s = sim, p = s.player, [x0, x1, y0, y1] = view, list = [];
+    for (let y = Math.max(1, y0 - 1); y <= Math.min(H - 2, y1 + 4); y++) for (let x = Math.max(1, x0 - 3); x <= Math.min(W - 2, x1 + 3); x++) {
+      const o = s.objs[s.objAt[y * W + x]];
+      if (o) list.push({ y: y + 0.85, o });
+    }
+    for (const a of s.animals) {
+      if (a.dead) continue;
+      const ax = a.px + (a.x - a.px) * alpha, ay = a.py + (a.y - a.py) * alpha;
+      if (ax < x0 - 2 || ax > x1 + 2 || ay < y0 - 1 || ay > y1 + 2) continue;
+      list.push({ y: ay, a, ax, ay });
+    }
+    list.push({ y: p.y, you: true });
+    list.sort((u, v) => u.y - v.y);
+    for (const e of list) {
+      if (e.you) {
+        if (p.dead) continue;
+        shadow(p.x, p.y, 0.32);
+        const fr = p.moving ? 1 + Math.floor(t * 7) % 2 : 0;
+        if (p.asleep) {
+          ctx.globalAlpha = 0.5;
+        }
+        blit(SPR.you[fr], p.x, p.y + 0.1, 1, p.face < 0, p.hurtT > 0 ? 0.5 : 1);
+        ctx.globalAlpha = 1;
+        const hx = sx(p.x + p.face * 0.42), hy = sy(p.y - 0.45);
+        if (p.held === "torch") {
+          ctx.fillStyle = "#8a6238";
+          ctx.fillRect(hx - Z, hy, 2 * Z, 6 * Z);
+          ctx.fillStyle = "#f6c544";
+          ctx.fillRect(hx - 2 * Z, hy - 4 * Z, 4 * Z, 4 * Z);
+          ctx.fillStyle = "#e4572e";
+          ctx.fillRect(hx - Z, hy - 6 * Z + (t * 9 | 0) % 2 * Z, 2 * Z, 3 * Z);
+        } else if (p.held === "spear") {
+          ctx.fillStyle = "#191713";
+          ctx.fillRect(hx - Z, hy - 9 * Z, 3 * Z, 17 * Z);
+          ctx.fillStyle = "#9a7244";
+          ctx.fillRect(hx, hy - 6 * Z, Z, 14 * Z);
+          ctx.fillStyle = "#c9cac4";
+          ctx.fillRect(hx, hy - 9 * Z, Z, 3 * Z);
+        } else if (p.held === "axe") {
+          ctx.fillStyle = "#9a7244";
+          ctx.fillRect(hx, hy - 3 * Z, Z, 9 * Z);
+          ctx.fillStyle = "#b9bab4";
+          ctx.fillRect(hx - Z, hy - 4 * Z, 4 * Z, 3 * Z);
+        } else if (p.held === "shovel") {
+          ctx.fillStyle = "#9a7244";
+          ctx.fillRect(hx, hy - 4 * Z, Z, 11 * Z);
+          ctx.fillStyle = "#6a4a2a";
+          ctx.fillRect(hx - Z, hy + 6 * Z, 3 * Z, 3 * Z);
+        }
+        continue;
+      }
+      if (e.a) {
+        const a = e.a, S = SP[a.sp], young = a.age < S.adult, sc = young ? 0.62 + 0.3 * (a.age / S.adult) : 1, c = SPR[a.sp];
+        const moving = Math.abs(a.x - a.px) + Math.abs(a.y - a.py) > 5e-3, bob = moving && Math.floor(t * 8 + a.id) % 2 ? -1 / A : 0;
+        const sleeping = a.st === "sleep";
+        shadow(e.ax, e.ay, 0.5 * sc * (a.sp === "leopard" ? 1.3 : a.sp === "monkey" ? 0.7 : 1));
+        const head = (a.st === "graze" || a.st === "root" || a.st === "drink" || a.st === "feed") && !moving ? 1.5 / A : 0;
+        blit(c, e.ax, e.ay + 0.12 + bob + (sleeping ? 2 / A : 0) + head * 0.5, sc, a.face < 0, 1);
+        const top = e.ay - c.height / A * sc - 0.1;
+        if (a.st === "flee") icon(e.ax, top, "!", "#ff7a5c");
+        else if (sleeping) icon(e.ax + 0.3, top + Math.sin(t * 2 + a.id) * 0.08, "z", "#cfe0ff");
+        else if (a.st === "stalk" || a.st === "chase") icon(e.ax, top, a.st === "chase" ? "!!" : "\u2026", "#ffd24a");
+        else if (a.st === "drink" && !moving) {
+          ctx.fillStyle = "#8fd3ff";
+          ctx.fillRect(sx(e.ax) - Z, sy(top) - 3 * Z, 2 * Z, 3 * Z);
+        } else if ((a.st === "graze" || a.st === "root" || a.st === "chew" || a.st === "feed") && !moving && Math.floor(t * 3 + a.id) % 2) {
+          ctx.fillStyle = a.st === "feed" ? "#c9584a" : a.st === "root" ? "#8a6238" : "#8fd36a";
+          ctx.fillRect(sx(e.ax + a.face * 0.5) - Z, sy(e.ay) - 3 * Z, 2 * Z, 2 * Z);
+        }
+        if (a.preg > 0 && a.sp !== "leopard") {
+          ctx.fillStyle = "#ff9ec4";
+          ctx.fillRect(sx(e.ax) - Z, sy(top) - Z, 2 * Z, 2 * Z);
+        }
+        continue;
+      }
+      const o = e.o, ox = o.x + 0.5, oy = o.y + 0.85;
+      if (PL[o.k]) {
+        if (o.size < 0.18) {
+          blit(SPR.sapling, ox, oy, 1, false, 1);
+          if (o.mine) {
+            ctx.fillStyle = "#f2c44d";
+            ctx.fillRect(sx(ox) - Z, sy(oy) + Z, 2 * Z, Z);
+          }
+          continue;
+        }
+        const c = SPR[o.k], sc = 0.35 + 0.65 * o.size, wT = c.width / A * sc, hT = c.height / A * sc;
+        const behind = o.k !== "guava" && Math.abs(p.x - ox) < wT / 2 && p.y < oy && p.y > oy - hT;
+        shadow(ox, oy - 0.05, wT * (o.k === "palm" ? 0.2 : 0.36));
+        blit(c, ox, oy, sc, false, behind ? 0.45 : 1);
+        const dots = SPR[o.k + "Dots"], n = Math.min(dots.length, Math.floor(o.fruit)), f = SPR[(o.k === "palm" ? "coconut" : o.k) + "F"];
+        for (let k = 0; k < n; k++) {
+          const d = dots[k];
+          ctx.drawImage(f, sx(ox) + (d[0] - c.width / 2) * Z * sc - Z, sy(oy) + (d[1] - c.height) * Z * sc - Z, f.width * Z * 0.8, f.height * Z * 0.8);
+        }
+        if (o.chop > 0) icon(ox, oy - hT - 0.1, "x".repeat(Math.min(3, o.chop)), "#f2c44d");
+        continue;
+      }
+      switch (o.k) {
+        case "stone":
+          blit(SPR.stone, ox, o.y + 0.8, 1, false, 1);
+          break;
+        case "stick":
+          blit(SPR.stick, ox, o.y + 0.8, 1, o.id % 2 === 0, 1);
+          break;
+        case "fruit":
+          blit(SPR[o.type + "F"], ox, o.y + 0.75, 1, false, 1);
+          break;
+        case "carcass":
+          blit(SPR.carcass, ox, o.y + 0.85, 1, false, 1);
+          break;
+        case "fence":
+          blit(SPR.fence, ox, o.y + 1, 1, false, 1);
+          break;
+        case "shelter":
+          blit(SPR.shelter, ox, o.y + 1.05, 1, false, 1);
+          break;
+        case "fire":
+          blit(SPR.firepit, ox, o.y + 0.95, 1, false, 1);
+          if (o.fuel > 0) {
+            const f = (t * 10 + o.id | 0) % 3, bx = sx(ox), by = sy(o.y + 0.75);
+            ctx.fillStyle = "#e4572e";
+            ctx.fillRect(bx - 3 * Z, by - (6 + f) * Z, 6 * Z, (6 + f) * Z);
+            ctx.fillStyle = "#f6c544";
+            ctx.fillRect(bx - 2 * Z, by - (4 + f) * Z, 4 * Z, (4 + f) * Z);
+            ctx.fillStyle = "#fff3c4";
+            ctx.fillRect(bx - Z, by - 2 * Z, 2 * Z, 2 * Z);
+          }
+          break;
+      }
+    }
+    const now = performance.now();
+    for (let k = spears.length - 1; k >= 0; k--) {
+      const q = spears[k], u = (now - q.t0) / 180;
+      if (u > 1) {
+        spears.splice(k, 1);
+        continue;
+      }
+      ctx.strokeStyle = "#f1e9d6";
+      ctx.lineWidth = Z;
+      const x = q.x0 + (q.x1 - q.x0) * u, y = q.y0 + (q.y1 - q.y0) * u - 0.5, dx = q.x1 - q.x0, dy = q.y1 - q.y0, d = Math.hypot(dx, dy) || 1;
+      ctx.beginPath();
+      ctx.moveTo(sx(x), sy(y));
+      ctx.lineTo(sx(x - dx / d * 0.9), sy(y - dy / d * 0.9));
+      ctx.stroke();
+    }
+    ctx.font = `700 ${6 * Z}px "Pixelify Sans", ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    for (let k = floats.length - 1; k >= 0; k--) {
+      const f = floats[k], u = (now - f.t0) / 1100;
+      if (u > 1) {
+        floats.splice(k, 1);
+        continue;
+      }
+      ctx.globalAlpha = 1 - u * u;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#14110d";
+      ctx.strokeText(f.t, sx(f.x), sy(f.y - u * 0.9));
+      ctx.fillStyle = "#fff6d8";
+      ctx.fillText(f.t, sx(f.x), sy(f.y - u * 0.9));
+      ctx.globalAlpha = 1;
+    }
+    for (let k = pointers.length - 1; k >= 0; k--) {
+      const q = pointers[k];
+      if (now > q.until) {
+        pointers.splice(k, 1);
+        continue;
+      }
+      const px = sx(q.x + 0.5), py = sy(q.y + 0.5), m = 26;
+      if (px > m && px < cw - m && py > m + 60 && py < ch - 130) {
+        ctx.strokeStyle = "#f2c44d";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, TS * (0.8 + 0.25 * Math.sin(now / 200)), 0, 6.3);
+        ctx.stroke();
+      } else {
+        const ex = clamp2(px, m, cw - m), ey = clamp2(py, m + 70, ch - 140), a = Math.atan2(py - ey, px - ex);
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.rotate(a);
+        ctx.fillStyle = "#f2c44d";
+        ctx.strokeStyle = "#14110d";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -9);
+        ctx.lineTo(-8, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (auto) {
+      ctx.strokeStyle = "rgba(255,246,216,0.8)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx(auto.tx) + 2, sy(auto.ty) + 2, TS - 4, TS - 4);
+    }
+  }
+  var nc = document.createElement("canvas");
+  var nctx = nc.getContext("2d");
+  function drawNight(t) {
+    const s = sim, p = s.player, n = s.night, hr = s.hour;
+    const dusk = hr > 17 && hr < 20 ? Math.sin((hr - 17) / 3 * Math.PI) : hr > 4.5 && hr < 7 ? Math.sin((hr - 4.5) / 2.5 * Math.PI) : 0;
+    if (dusk > 0) {
+      ctx.fillStyle = `rgba(255,130,50,${0.14 * dusk})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    if (s.rainAt(p.x, p.y)) {
+      ctx.fillStyle = "rgba(40,60,80,0.18)";
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.strokeStyle = "rgba(200,225,255,0.5)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let k = 0; k < 70; k++) {
+        const x = (hsh(k, 1) * cw + t * 90) % cw, y = (hsh(k, 2) * ch + t * 700) % ch;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 3, y + 12);
+      }
+      ctx.stroke();
+    }
+    if (n <= 0.02) return;
+    const q = 4, w = Math.ceil(cw / q), h = Math.ceil(ch / q);
+    if (nc.width !== w || nc.height !== h) {
+      nc.width = w;
+      nc.height = h;
+    }
+    nctx.globalCompositeOperation = "source-over";
+    nctx.clearRect(0, 0, w, h);
+    nctx.fillStyle = `rgba(6,9,30,${0.84 * n})`;
+    nctx.fillRect(0, 0, w, h);
+    nctx.globalCompositeOperation = "destination-out";
+    const light = (wx, wy, r, k) => {
+      const x = sx(wx) / q, y = sy(wy) / q, R = r * TS / q;
+      if (x < -R || y < -R || x > w + R || y > h + R) return;
+      const g = nctx.createRadialGradient(x, y, R * 0.15, x, y, R);
+      g.addColorStop(0, `rgba(0,0,0,${k})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      nctx.fillStyle = g;
+      nctx.fillRect(x - R, y - R, R * 2, R * 2);
+    };
+    light(p.x, p.y - 0.4, p.held === "torch" ? 6.5 + Math.sin(t * 9) * 0.2 : 2.6, p.held === "torch" ? 0.95 : 0.55);
+    for (const f of s.fires) if (f.fuel > 0) light(f.x + 0.5, f.y + 0.4, 7 + Math.sin(t * 8 + f.id) * 0.3, 0.97);
+    for (let k = 0; k < s.burning.length; k += 3) {
+      const i = s.burning[k];
+      light(i % W + 0.5, (i / W | 0) + 0.5, 4, 0.9);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(nc, 0, 0, w * q, h * q);
+    ctx.imageSmoothingEnabled = false;
+  }
+  var mapC = document.createElement("canvas");
+  mapC.width = W;
+  mapC.height = H;
+  var mapX = mapC.getContext("2d");
+  var mapI = mapX.createImageData(W, H);
+  function paintMap() {
+    const s = sim, d = mapI.data;
+    for (let i = 0; i < N; i++) {
+      let r = 30, g = 40, b = 48;
+      if (s.seen[i]) {
+        if (s.sea[i]) {
+          r = 28;
+          g = 96;
+          b = 140;
+        } else if (s.wv[i] > 25e-4) {
+          r = 110;
+          g = 190;
+          b = 235;
+        } else {
+          const c = groundRGB(i, i % W, i / W | 0);
+          r = c[0];
+          g = c[1];
+          b = c[2];
+          const o = s.objs[s.objAt[i]];
+          if (o && PL[o.k] && o.size > 0.5) {
+            r = 30;
+            g = 84;
+            b = 40;
+          } else if (o && (o.k === "fire" || o.k === "shelter")) {
+            r = 255;
+            g = 150;
+            b = 60;
+          }
+        }
+      }
+      const k = i * 4;
+      d[k] = r;
+      d[k + 1] = g;
+      d[k + 2] = b;
+      d[k + 3] = 255;
+    }
+    mapX.putImageData(mapI, 0, 0);
+  }
+  function drawMini() {
+    const m = $("mini").getContext("2d"), p = sim.player;
+    m.imageSmoothingEnabled = false;
+    m.fillStyle = "#10161c";
+    m.fillRect(0, 0, 96, 96);
+    m.drawImage(mapC, (p.x | 0) - 48, (p.y | 0) - 48, 96, 96, 0, 0, 96, 96);
+    for (const s of sim.sites) {
+      const x = s.x - (p.x | 0) + 48, y = s.y - (p.y | 0) + 48;
+      if (x > 1 && y > 1 && x < 94 && y < 94) {
+        m.fillStyle = "#f2c44d";
+        m.fillRect(x - 1, y - 1, 3, 3);
+      }
+    }
+    m.fillStyle = "#fff";
+    m.fillRect(47, 47, 3, 3);
+    m.fillStyle = "#d8483a";
+    m.fillRect(48, 48, 1, 1);
+  }
+  function openMap() {
+    mapOpened = true;
+    paintMap();
+    const b = $("big").getContext("2d"), p = sim.player, k = 2;
+    b.imageSmoothingEnabled = false;
+    b.drawImage(mapC, 0, 0, 512, 512);
+    b.font = '700 13px "Pixelify Sans", ui-monospace, monospace';
+    b.textAlign = "center";
+    for (const s of sim.sites) {
+      b.fillStyle = "#14110d";
+      b.fillRect(s.x * k - 8, s.y * k - 8, 16, 16);
+      b.fillStyle = "#f2c44d";
+      b.fillText(String(s.id), s.x * k, s.y * k + 5);
+    }
+    b.fillStyle = "#fff";
+    b.fillRect(p.x * k - 4, p.y * k - 4, 8, 8);
+    b.fillStyle = "#d8483a";
+    b.fillRect(p.x * k - 2, p.y * k - 2, 4, 4);
+    const J = $("journal");
+    J.innerHTML = "";
+    if (!sim.sites.length) J.innerHTML = '<p class="cap">Nothing yet. Dig, dam, plant, fell, burn or hunt, and the island will answer here.</p>';
+    const label = { flood: "tiles flooded", dry: "water tiles gone dry", wet: "tiles turned wet", green: "tiles turned green", wither: "tiles withered", tall: "tiles grown tall", sprout: "seedlings", burn: "tiles burned", eat: "animal meals", drink: "animal drinks" };
+    for (const s of sim.sites.slice().reverse()) {
+      const el = document.createElement("div");
+      el.className = "site";
+      const counts = Object.keys(label).filter((c2) => s.n[c2]).map((c2) => `${s.n[c2]} ${label[c2]}`).join(", ");
+      el.innerHTML = `<b>${s.id}. ${SITE_NAME[s.kind]}</b> <span>made on day ${s.day}, ${where(s.x, s.y) || "right here"}</span>` + (s.log.length ? "<ul>" + s.log.map((l) => `<li>Day ${l.day}: ${l.t}</li>`).join("") + "</ul>" : '<div class="counts">Nothing has followed yet. Give it time.</div>') + (counts ? `<div class="counts">So far: ${counts}.</div>` : "");
+      J.appendChild(el);
+    }
+    const c = sim.counts(), st = sim.stats, sum = (o) => Object.values(o).reduce((a, b2) => a + b2, 0);
+    $("notes").textContent = `Alive on the whole island now (a prototype aid, not something a castaway would know): ${c.goat} goats, ${c.pig} wild pigs, ${c.monkey} monkeys, ${c.leopard} leopards. Since you woke: ${sum(st.born)} births, ${sum(st.died)} deaths, ${st.kills} leopard kills, ${st.sprouts} new seedlings.`;
+    $("map").hidden = false;
+  }
+  function where(x, y) {
+    const p = sim.player, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+    if (d < 9) return "";
+    const a = Math.atan2(dy, dx), dirs = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
+    return `${Math.round(d)} steps ${dirs[(Math.round(a / (Math.PI / 4)) % 8 + 8) % 8]}`;
+  }
+  var ITEMS = [
+    ["hand", "Hand", "Tap things to pick them up, water to drink, grass to pull fibre."],
+    ["axe", "Axe", "Tap a bush or tree to chop it down."],
+    ["spear", "Spear", "Tap an animal within five steps to throw."],
+    ["shovel", "Dig", "Tap ground to dig it half a step lower. Water only runs downhill: where it stops, dig deeper."],
+    ["earth", "Earth", "Tap ground or shallow water to raise it. A wall across a stream is a dam."],
+    ["torch", "Torch", "Lights your way. Tap dry grass to set it alight."],
+    ["shell", "Shell", "Tap water to fill. Tap soil or a plant to pour. Tap Shell again to drink."],
+    ["guava", "Guava", "Tap again to eat."],
+    ["fig", "Fig", "Tap again to eat."],
+    ["coconut", "Coconut", "Tap again to eat, or tap sand to plant a palm."],
+    ["meat", "Raw meat", "Tap a burning campfire to cook it. Tap again to eat it raw."],
+    ["cooked", "Meat", "Tap again to eat."],
+    ["seed_guava", "Guava seed", "Tap moist soil to plant."],
+    ["seed_fig", "Fig seed", "Tap moist soil near water to plant."],
+    ["fire", "Campfire", "Tap ground to build it."],
+    ["fence", "Fence", "Tap ground to set a piece. Tap a piece to take it back."],
+    ["shelter", "Lean-to", "Tap ground to build it."]
+  ];
+  var barSig = "";
+  function refreshBar() {
+    const p = sim.player, inv = p.inv, have = [];
+    for (const [id, name, hint] of ITEMS) {
+      const tool = id in { hand: 1, axe: 1, spear: 1, shovel: 1, torch: 1, shell: 1 };
+      if (tool ? !p.tools[id] : !(inv[id] > 0)) continue;
+      have.push([id, name, id === "shell" ? `${p.shell}/3` : tool ? "" : String(inv[id]), hint]);
+    }
+    if (!have.some((h) => h[0] === p.held)) p.held = "hand";
+    const sig = have.map((h) => h[0] + h[2]).join("|") + p.held;
+    if (sig !== barSig) {
+      barSig = sig;
+      const bar = $("hotbar");
+      bar.innerHTML = "";
+      have.forEach(([id, name, n], k) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.item = id;
+        if (id === p.held) b.className = "on";
+        b.innerHTML = `${name}<small>${n || (k < 9 ? k + 1 : "")}</small>`;
+        bar.appendChild(b);
+      });
+    }
+    const cur = ITEMS.find((i) => i[0] === p.held);
+    $("hint").textContent = p.asleep ? "" : cur ? cur[2] : "";
+    $("res").innerHTML = `<span>Wood <b>${inv.wood}</b></span><span>Stone <b>${inv.stone}</b></span><span>Grass <b>${inv.fiber}</b></span>`;
+  }
+  function pick(id) {
+    const p = sim.player;
+    if (p.held === id) {
+      if (FOOD[id]) sim.eat(id);
+      else if (id === "shell") sim.drinkShell();
+    } else p.held = id;
+    refreshBar();
+  }
+  $("hotbar").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) pick(b.dataset.item);
+  });
+  var COSTNAME = { wood: "wood", stone: "stone", fiber: "grass", coconut: "coconut" };
+  function openCraft() {
+    const R = $("recipes"), inv = sim.player.inv;
+    R.innerHTML = "";
+    for (const r of RECIPES) {
+      const owned = r.tool && sim.player.tools[r.id], can = Object.keys(r.cost).every((k) => inv[k] >= r.cost[k]);
+      const el = document.createElement("div");
+      el.className = "recipe";
+      el.innerHTML = `<b>${r.name}</b><span class="cost">${Object.keys(r.cost).map((k) => `<span class="${inv[k] >= r.cost[k] ? "" : "no"}">${r.cost[k]} ${COSTNAME[k]} (have ${inv[k]})</span>`).join(", ")}</span><p>${r.text}</p><button type="button" data-r="${r.id}" ${owned || !can ? "disabled" : ""}>${owned ? "Have" : "Make"}</button>`;
+      R.appendChild(el);
+    }
+    $("craft").hidden = false;
+  }
+  $("recipes").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b && sim.craft(b.dataset.r)) {
+      toast(`Made: ${RECIPES.find((r) => r.id === b.dataset.r).name}.`, "you");
+      openCraft();
+      refreshBar();
+    }
+  });
+  $("craftBtn").addEventListener("click", () => $("craft").hidden ? openCraft() : $("craft").hidden = true);
+  $("mapBtn").addEventListener("click", () => $("map").hidden ? openMap() : $("map").hidden = true);
+  document.addEventListener("click", (e) => {
+    const c = e.target.dataset && e.target.dataset.close;
+    if (c) $(c).hidden = true;
+  });
+  function toast(t, c, x, y) {
+    const el = document.createElement("div");
+    el.className = c || "";
+    let w = "";
+    if (x !== void 0 && c === "eco") {
+      w = where(x, y);
+      pointers.push({ x, y, until: performance.now() + 12e3 });
+    }
+    el.textContent = t + (w ? ` (${w})` : "");
+    const T = $("toasts");
+    T.appendChild(el);
+    while (T.children.length > 5) T.firstChild.remove();
+    setTimeout(() => {
+      el.style.opacity = "0";
+      setTimeout(() => el.remove(), 900);
+    }, c === "eco" ? 11e3 : 6500);
+  }
+  var GOALS = [
+    [(s) => {
+      const w = s.waterNear(s.player.x, s.player.y), d = w ? where(w.x, w.y) : "";
+      return `Find fresh water and drink. ${d ? "A stream runs " + d + "." : "It is right here."} Walk to it and tap the water.`;
+    }, (s) => s.goal.drank > 0],
+    ["Pick up 2 sticks and 2 stones, pull 2 grass, then open Craft and make a stone axe.", (s) => s.player.tools.axe],
+    ["Eat. Guava bushes and fig trees carry fruit; coconuts lie under palms.", (s) => s.goal.ate > 0],
+    ["Craft a campfire and set it down before dark. Leopards hunt at night.", (s) => s.goal.fire],
+    ["Build a lean-to and sleep through a night in it.", (s) => s.goal.slept > 0],
+    ["Craft a digging stick. Dig a ditch leading off a stream and see where the water goes.", (s) => s.sites.some((x) => x.kind === "ditch" && x.n.flood >= 2)],
+    ["Open the Map to read what your work has changed.", () => mapOpened],
+    ["The island is yours. Try a dam, a planting, a hunt, a fire in the dry season. Watch what follows.", () => false]
+  ];
+  var goalK = 0;
+  var goalText = () => typeof GOALS[goalK][0] === "function" ? GOALS[goalK][0](sim) : GOALS[goalK][0];
+  function refreshHUD() {
+    const s = sim, p = s.player;
+    const bar = (name, v, bad) => `<div class="need">${name}<div class="bar"><i class="${v < 20 ? "bad" : v < 40 ? "warn" : ""}" style="width:${clamp2(v, 0, 100)}%"></i></div></div>`;
+    $("stats").innerHTML = bar("Health", p.hp) + bar("Food", 100 - p.hunger) + bar("Water", 100 - p.thirst) + bar("Rest", p.energy);
+    const hr = s.hour, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 6) * 10;
+    $("clock").textContent = `Day ${s.dayNum} \xB7 ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} \xB7 ${s.night > 0.6 ? "Night" : hr >= 17.5 && hr < 20 ? "Dusk" : hr < 7 ? "Dawn" : "Day"} \xB7 ${s.season}`;
+    while (goalK < GOALS.length - 1 && GOALS[goalK][1](s)) {
+      goalK++;
+      if (started) toast("Done. Next: " + goalText(), "you");
+    }
+    $("goal").hidden = !started;
+    $("goal").innerHTML = `<b>Goal</b> ${goalText()}`;
+    $("sleeping").hidden = !p.asleep;
+    refreshBar();
+  }
+  var warned = {};
+  function warn() {
+    const p = sim.player, w = (k, on, t) => {
+      if (on && !warned[k]) {
+        warned[k] = 1;
+        toast(t, "bad");
+      } else if (!on) warned[k] = 0;
+    };
+    w("thirst", p.thirst > 75, "You are very thirsty. Find fresh water.");
+    w("hunger", p.hunger > 75, "You are very hungry.");
+    w("rest", p.energy < 12, "You are worn out and slow. Sleep in a lean-to.");
+    w("dusk", sim.hour > 18 && sim.hour < 19, "The sun is going down. Light and fire keep the leopard off.");
+    w("dryseason", sim.dry > 0.5, "The rains have stopped. Streams will shrink and the grass will yellow.");
+    w("wetseason", sim.dry < 0.5 && sim.dayNum > 2, "The rains are back.");
+  }
+  var keys = {};
+  var joy = null;
+  var auto = null;
+  var faceX = 1;
+  var faceY = 0;
+  function toWorld(cx, cy) {
+    return [(cx - cw / 2) / TS + cam.x, (cy - ch / 2) / TS + cam.y];
+  }
+  function tap(wx, wy) {
+    const s = sim, p = s.player;
+    if (p.dead || p.asleep) return;
+    if (p.held === "spear") {
+      let best = null, bd = 1.5;
+      for (const a of s.animals) {
+        if (a.dead) continue;
+        const d = Math.hypot(a.x - wx, a.y - 0.4 - wy);
+        if (d < bd) {
+          bd = d;
+          best = a;
+        }
+      }
+      if (best) {
+        const d = Math.hypot(best.x - p.x, best.y - p.y);
+        if (d <= 5.6) {
+          p.face = best.x > p.x ? 1 : -1;
+          s.throwSpear(best);
+          return;
+        }
+        toast("Too far to throw. Get within five steps.", "you");
+        return;
+      }
+    }
+    const tx = Math.floor(wx), ty = Math.floor(wy);
+    if (Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) <= 1.9) {
+      p.face = tx + 0.5 > p.x ? 1 : -1;
+      s.useAt(tx, ty);
+    } else auto = { tx, ty, t: 0, lx: p.x, ly: p.y };
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!started) return;
+    canvas.setPointerCapture(e.pointerId);
+    joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (joy && e.pointerId === joy.id) {
+      joy.x = e.clientX;
+      joy.y = e.clientY;
+      if (Math.hypot(joy.x - joy.x0, joy.y - joy.y0) > 12) {
+        joy.moved = true;
+        auto = null;
+      }
+    }
+  });
+  var up = (e) => {
+    if (!joy || e.pointerId !== joy.id) return;
+    const j = joy;
+    joy = null;
+    if (!j.moved && performance.now() - j.t0 < 600) {
+      const [wx, wy] = toWorld(j.x0, j.y0);
+      tap(wx, wy);
+    }
+  };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", () => joy = null);
+  window.addEventListener("keydown", (e) => {
+    if (!started || e.metaKey || e.ctrlKey) return;
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === "e" || k === " ") {
+      const p = sim.player, tx = Math.floor(p.x + faceX * 0.9), ty = Math.floor(p.y + faceY * 0.9);
+      sim.useAt(tx, ty);
+      e.preventDefault();
+    } else if (k === "c") $("craftBtn").click();
+    else if (k === "m") $("mapBtn").click();
+    else if (k === "escape") {
+      $("craft").hidden = true;
+      $("map").hidden = true;
+    } else if (k >= "1" && k <= "9") {
+      const b = $("hotbar").children[+k - 1];
+      if (b) pick(b.dataset.item);
+    }
+    if (k.startsWith("arrow")) e.preventDefault();
+  });
+  window.addEventListener("keyup", (e) => keys[e.key.toLowerCase()] = false);
+  window.addEventListener("blur", () => {
+    for (const k in keys) keys[k] = false;
+    joy = null;
+  });
+  function movePlayer(dt) {
+    const s = sim, p = s.player;
+    let dx = 0, dy = 0;
+    if (keys.a || keys.arrowleft) dx -= 1;
+    if (keys.d || keys.arrowright) dx += 1;
+    if (keys.w || keys.arrowup) dy -= 1;
+    if (keys.s || keys.arrowdown) dy += 1;
+    if (dx || dy) auto = null;
+    if (joy && joy.moved) {
+      const jx = joy.x - joy.x0, jy = joy.y - joy.y0, d2 = Math.hypot(jx, jy), k = Math.min(1, d2 / 46);
+      dx = jx / d2 * k;
+      dy = jy / d2 * k;
+    }
+    if (auto && !dx && !dy) {
+      const ax = auto.tx + 0.5 - p.x, ay = auto.ty + 0.5 - p.y, d2 = Math.hypot(ax, ay);
+      if (d2 <= 1.5) {
+        p.face = ax > 0 ? 1 : -1;
+        s.useAt(auto.tx, auto.ty);
+        auto = null;
+      } else {
+        dx = ax / d2;
+        dy = ay / d2;
+        auto.t += dt;
+        if (auto.t > 0.6) {
+          if (Math.hypot(p.x - auto.lx, p.y - auto.ly) < 0.3) auto = null;
+          else {
+            auto.t = 0;
+            auto.lx = p.x;
+            auto.ly = p.y;
+          }
+        }
+      }
+    }
+    const d = Math.hypot(dx, dy);
+    p.moving = d > 0.05 && !p.asleep && !p.dead;
+    if (p.moving) {
+      if (d > 1) {
+        dx /= d;
+        dy /= d;
+      }
+      faceX = dx / (d > 1 ? 1 : d);
+      faceY = dy / (d > 1 ? 1 : d);
+      s.playerMove(dx, dy, dt);
+    }
+  }
+  var last = 0;
+  var acc = 0;
+  var hudT = 0;
+  var mapT = 0;
+  var tsec = 0;
+  function drain() {
+    for (const e of sim.out) {
+      if (e.k === "toast") toast(e.t, e.c, e.x, e.y);
+      else if (e.k === "float") floats.push({ x: e.x, y: e.y, t: e.t, t0: performance.now() });
+      else if (e.k === "spear") spears.push({ ...e, t0: performance.now() });
+      else if (e.k === "call" && Math.hypot(e.x - sim.player.x, e.y - sim.player.y) < 18) {
+        floats.push({ x: e.x, y: e.y - 1.2, t: "kra! kra!", t0: performance.now() });
+        if (!warned.call) {
+          warned.call = 1;
+          toast("Monkeys are screaming an alarm. A leopard is near them.", "eco", e.x, e.y);
+          setTimeout(() => warned.call = 0, 3e4);
+        }
+      } else if (e.k === "dead") {
+        const why = { leopard: "A leopard killed you.", thirst: "You died of thirst.", hunger: "You starved.", fire: "You burned in the fire." }[e.cause] || "You died.";
+        $("deadText").textContent = `${why} You lasted until day ${sim.dayNum}.`;
+        $("dead").hidden = false;
+      }
+    }
+    sim.out.length = 0;
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1e3 || 0);
+    last = now;
+    tsec += dt;
+    if (!sim) return;
+    const p = sim.player;
+    if (started) {
+      movePlayer(dt);
+      acc += dt * 10 * (p.asleep ? 40 : 1);
+      const t0 = performance.now();
+      let n = 0;
+      while (acc >= 1 && n < 60) {
+        sim.step();
+        acc -= 1;
+        n++;
+        if (sim.out.length) drain();
+        if (performance.now() - t0 > 14) {
+          acc = Math.min(acc, 1);
+          break;
+        }
+      }
+    }
+    cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
+    cam.y += (p.y - 0.5 - cam.y) * Math.min(1, dt * 8);
+    const view = drawGround(tsec);
+    drawWorld(started ? clamp2(acc, 0, 1) : 1, tsec, view);
+    drawNight(tsec);
+    if (joy && joy.moved) {
+      ctx.strokeStyle = "rgba(255,246,216,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(joy.x0, joy.y0, 46, 0, 6.3);
+      ctx.stroke();
+      const jx = joy.x - joy.x0, jy = joy.y - joy.y0, d = Math.hypot(jx, jy), k = Math.min(46, d) / (d || 1);
+      ctx.fillStyle = "rgba(255,246,216,0.5)";
+      ctx.beginPath();
+      ctx.arc(joy.x0 + jx * k, joy.y0 + jy * k, 16, 0, 6.3);
+      ctx.fill();
+    }
+    if (now - hudT > 250) {
+      hudT = now;
+      refreshHUD();
+      if (started) warn();
+    }
+    if (now - mapT > 1500) {
+      mapT = now;
+      paintMap();
+      drawMini();
+    }
+  }
+  function boot() {
+    buildSprites();
+    resize();
+    const go = $("go");
+    go.disabled = true;
+    go.firstElementChild.textContent = "Growing the island...";
+    setTimeout(() => {
+      sim = new Sim(1);
+      cam.x = sim.player.x;
+      cam.y = sim.player.y;
+      go.disabled = false;
+      go.firstElementChild.textContent = "Wake up";
+      window.game = { sim, cam, run(n) {
+        for (let k = 0; k < n; k++) {
+          sim.step();
+        }
+        drain();
+      }, start() {
+        go.click();
+      }, tap(tx, ty) {
+        tap(tx + 0.5, ty + 0.5);
+      }, use(tx, ty) {
+        sim.player.cd = 0;
+        sim.useAt(tx, ty);
+        drain();
+      }, tp(x, y) {
+        sim.player.x = x + 0.5;
+        sim.player.y = y + 0.5;
+        cam.x = x;
+        cam.y = y;
+        sim.reveal();
+      }, pick, openMap, openCraft, refresh() {
+        refreshHUD();
+        paintMap();
+        drawMini();
+      } };
+      requestAnimationFrame(frame);
+    }, 30);
+    go.addEventListener("click", () => {
+      started = true;
+      $("start").hidden = true;
+      last = performance.now();
+      toast("You wake on the sand, thirsty.", "you");
+    });
+    $("again").addEventListener("click", () => {
+      sim.respawn();
+      $("dead").hidden = true;
+      cam.x = sim.player.x;
+      cam.y = sim.player.y;
+    });
+  }
+  boot();
+})();
+
+</script>
+</body>
+</html>
